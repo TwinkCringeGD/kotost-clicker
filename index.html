@@ -1,114 +1,44 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff3d6">
-  <title>Котост-кликер</title>
-  <style>
-    :root { color-scheme: light; --ink: #3c2c24; --accent: #e8893c; --paper: #fffaf0; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: var(--ink); font-family: system-ui, sans-serif; background: radial-gradient(circle at top, #fff8df, #f8d5a5); }
-    main { width: min(100%, 760px); padding: clamp(22px, 5vw, 42px); border: 3px solid #fff; border-radius: 28px; background: var(--paper); box-shadow: 0 18px 50px #70421f26; text-align: center; }
-    h1 { margin: 0 0 6px; font-size: clamp(2rem, 7vw, 3.2rem); }
-    .subtitle { margin: 0 0 22px; color: #806a5c; }
-    .score { font-size: clamp(2rem, 8vw, 3.6rem); font-weight: 800; font-variant-numeric: tabular-nums; }
-    .per-click { color: #806a5c; }
-    .cat-button { display: grid; place-items: center; width: min(58vw, 260px); aspect-ratio: 1; margin: 18px auto; border: 0; border-radius: 50%; background: #ffe2a8; box-shadow: inset 0 -10px #eebd72, 0 10px 0 #d9a25e; cursor: pointer; transition: transform .08s, box-shadow .08s; user-select: none; }
-    .cat-button:hover { transform: translateY(-2px); }
-    .cat-button:active { transform: translateY(7px); box-shadow: inset 0 -4px #eebd72, 0 3px 0 #d9a25e; }
-    .cat { font-size: clamp(6rem, 24vw, 10rem); line-height: 1; }
-    .shop { display: grid; gap: 10px; margin-top: 24px; text-align: left; }
-    .shop h2 { margin: 0 0 4px; text-align: center; }
-    .upgrade { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 2px solid #f0dfc3; border-radius: 16px; background: #fff; }
-    .upgrade p { margin: 3px 0 0; color: #806a5c; font-size: .9rem; }
-    button.buy, .reset { border: 0; border-radius: 12px; padding: 11px 15px; color: #fff; background: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
-    button.buy:disabled { background: #c9b9a8; cursor: not-allowed; }
-    .reset { margin-top: 22px; background: #806a5c; }
-    .notice { min-height: 1.4em; margin: 14px 0 0; color: #ad542d; }
-    @media (max-width: 430px) { .upgrade { align-items: flex-start; flex-direction: column; } button.buy { width: 100%; } }
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101326">
+<title>Котост-кликер</title>
+<style>
+:root{color-scheme:dark;--bg:#101326;--panel:#1b2038;--panel2:#242b49;--line:#343c60;--text:#f4f3ff;--muted:#aab1d1;--gold:#ffcf70;--pink:#ff77bd;--blue:#8ad8ff}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#343f70 0,#171b33 45%,#0d1020 100%);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}.app{width:min(1120px,100%);min-height:100vh;margin:auto;padding:20px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 4px 20px}.brand{font-size:clamp(22px,4vw,32px);font-weight:900;letter-spacing:.3px}.brand span{color:var(--gold)}.wallet{padding:10px 16px;border:1px solid #665b43;border-radius:14px;background:#28263a;color:var(--gold);font-size:18px;font-weight:800;white-space:nowrap}.tabs{display:flex;gap:8px;overflow:auto;padding:0 0 16px;scrollbar-width:thin}.tab{flex:1;min-width:max-content;border:1px solid var(--line);border-radius:13px;padding:12px 16px;color:var(--muted);background:#191d32;font:inherit;font-weight:700;cursor:pointer}.tab.active,.tab:hover{color:var(--text);border-color:#7771b9;background:#2b2d50}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:18px}.panel{border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#202641f5,#171b30f5);box-shadow:0 18px 50px #0003;padding:20px}.game-panel{text-align:center;position:relative;overflow:hidden;min-height:500px;background:radial-gradient(ellipse at 50% 40%,#34345a,#1b2038 65%)}.game-panel:before{content:'✦　 ·　✧　　·　　✦　　·　✧';position:absolute;inset:30px 0 auto;color:#fff8;font-size:15px;letter-spacing:16px;pointer-events:none}.label{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:1px}.count{margin-top:4px;color:var(--gold);font-size:clamp(34px,8vw,54px);font-weight:900;line-height:1.1}.rate{color:var(--muted);margin:8px 0}.cat-button{width:min(60vw,310px);height:min(60vw,310px);max-height:310px;max-width:310px;margin:10px auto 8px;border:0;border-radius:50%;background:radial-gradient(circle,#515586,#2c3155 68%,#252a49);box-shadow:0 0 55px #8583ff30,inset 0 0 32px #0005;cursor:pointer;transition:transform .09s;display:grid;place-items:center;position:relative}.cat-button:hover{transform:scale(1.025)}.cat-button:active{transform:scale(.96)}.cat-button img{width:78%;height:78%;object-fit:contain;filter:drop-shadow(0 10px 16px #0006);pointer-events:none}.click-help{color:var(--muted);font-size:13px}.side{display:grid;gap:16px;align-content:start}.side h2,.view h2{margin:0 0 14px;font-size:21px}.daily{border-color:#80683b;background:linear-gradient(145deg,#3b3040,#24243a)}.daily strong{color:var(--gold)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.btn{border:0;border-radius:11px;padding:10px 14px;color:#16182a;background:var(--gold);font:inherit;font-weight:800;cursor:pointer}.btn:disabled{opacity:.42;cursor:not-allowed}.btn.secondary{border:1px solid var(--line);color:var(--text);background:var(--panel2)}.list{display:grid;gap:10px}.item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px;border:1px solid var(--line);border-radius:14px;background:#ffffff06}.item p{margin:4px 0 0;color:var(--muted);font-size:13px}.item .btn{flex-shrink:0}.view{grid-column:1/-1;min-height:400px}.hidden{display:none!important}.skin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.skin{padding:14px;text-align:center;border:1px solid var(--line);border-radius:16px;background:#ffffff06}.skin.selected{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.skin img{width:100%;height:115px;object-fit:contain}.skin-name{font-weight:750;margin:8px 0}.skin .btn{width:100%;margin-top:8px}.mail{border-left:3px solid var(--blue)}.mail.unread{border-left-color:var(--pink)}.setting{padding:14px 0;border-bottom:1px solid var(--line)}.setting:last-child{border:0}.setting input[type=checkbox]{width:19px;height:19px;accent-color:#b7a4ff}.notice{min-height:22px;margin:12px 0 0;color:var(--gold);text-align:center}.footer{padding:18px;text-align:center;color:#8189aa;font-size:12px}@media(max-width:760px){.app{padding:12px}.layout{grid-template-columns:1fr}.game-panel{min-height:420px}.view{grid-column:auto}.tabs{margin-right:-12px}.top{padding-bottom:14px}.wallet{font-size:15px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
 </head>
-<body>
-  <main>
-    <h1>Котост-кликер 🐾</h1>
-    <p class="subtitle">Кликай по котику и собирай вкусняшки!</p>
-    <div class="score" id="score" aria-live="polite">0</div>
-    <div class="per-click">вкусняшек за клик: <strong id="power">1</strong></div>
-    <button class="cat-button" id="catButton" type="button" aria-label="Погладить котика"><span class="cat" aria-hidden="true">🐱</span></button>
-    <section class="shop" aria-labelledby="shopTitle">
-      <h2 id="shopTitle">Улучшения</h2>
-      <div class="upgrade">
-        <div><strong>Лакомство для лапок</strong><p>+1 вкусняшка за клик · куплено: <span id="pawCount">0</span></p></div>
-        <button class="buy" id="pawUpgrade" type="button">Купить · <span id="pawCost">10</span></button>
-      </div>
-      <div class="upgrade">
-        <div><strong>Автоматическая кормушка</strong><p>+1 вкусняшка в секунду · куплено: <span id="feederCount">0</span></p></div>
-        <button class="buy" id="feederUpgrade" type="button">Купить · <span id="feederCost">25</span></button>
-      </div>
-    </section>
-    <p class="notice" id="notice" role="status"></p>
-    <button class="reset" id="resetButton" type="button">Начать заново</button>
-  </main>
-  <script>
-    const SAVE_KEY = 'kotost-clicker-save-v1';
-    const freshGame = () => ({ treats: 0, power: 1, paws: 0, feeders: 0 });
-    let game = loadGame();
-    let noticeTimer;
-    function loadGame() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
-        if (saved && Number.isFinite(saved.treats) && Number.isFinite(saved.power)) {
-          return { ...freshGame(), ...saved };
-        }
-      } catch (_) { /* Если сохранение повреждено, начинаем новую игру. */ }
-      return freshGame();
-    }
-    const pawCost = () => Math.floor(10 * Math.pow(1.65, game.paws));
-    const feederCost = () => Math.floor(25 * Math.pow(1.7, game.feeders));
-    function saveGame() {
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch (_) { /* Игра продолжит работать без сохранения. */ }
-    }
-    function render() {
-      document.getElementById('score').textContent = Math.floor(game.treats).toLocaleString('ru-RU');
-      document.getElementById('power').textContent = game.power.toLocaleString('ru-RU');
-      document.getElementById('pawCount').textContent = game.paws;
-      document.getElementById('feederCount').textContent = game.feeders;
-      document.getElementById('pawCost').textContent = pawCost().toLocaleString('ru-RU');
-      document.getElementById('feederCost').textContent = feederCost().toLocaleString('ru-RU');
-      document.getElementById('pawUpgrade').disabled = game.treats < pawCost();
-      document.getElementById('feederUpgrade').disabled = game.treats < feederCost();
-    }
-    function showNotice(message) {
-      const el = document.getElementById('notice');
-      el.textContent = message;
-      clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => { el.textContent = ''; }, 1800);
-    }
-    document.getElementById('catButton').addEventListener('click', () => {
-      game.treats += game.power;
-      saveGame(); render();
-    });
-    document.getElementById('pawUpgrade').addEventListener('click', () => {
-      const cost = pawCost();
-      if (game.treats < cost) return;
-      game.treats -= cost; game.paws++; game.power++;
-      saveGame(); render(); showNotice('Котик стал ловчее!');
-    });
-    document.getElementById('feederUpgrade').addEventListener('click', () => {
-      const cost = feederCost();
-      if (game.treats < cost) return;
-      game.treats -= cost; game.feeders++;
-      saveGame(); render(); showNotice('Кормушка приносит вкусняшки!');
-    });
-    document.getElementById('resetButton').addEventListener('click', () => {
-      if (!confirm('Точно начать заново? Сохранение будет удалено.')) return;
-      game = freshGame(); saveGame(); render(); showNotice('Новая игра началась!');
-    });
-    setInterval(() => {
-      if (game.feeders > 0) { game.treats += game.feeders; saveGame(); render(); }
-    }, 1000);
-    render();
-  </script>
-</body>
-</html>
+<body><div class="app">
+<header class="top"><div class="brand">🐾 КОТОСТ<span>·</span>КЛИКЕР</div><div class="wallet">🐟 <span id="fish">0</span></div></header>
+<nav class="tabs" aria-label="Разделы игры"><button class="tab active" data-tab="home">🏠 Игра</button><button class="tab" data-tab="upgrades">⚡ Улучшения</button><button class="tab" data-tab="skins">🎨 Скины</button><button class="tab" data-tab="mail">✉️ Почта <span id="mailBadge"></span></button><button class="tab" data-tab="settings">⚙️ Настройки</button></nav>
+<main>
+<section id="home" class="layout tab-content"><div class="panel game-panel"><div class="label">Твои рыбки</div><div class="count" id="score">0</div><div class="rate">+<span id="perClick">1</span> за клик · <span id="perSec">0</span> в секунду</div><button class="cat-button" id="catButton" aria-label="Нажми на кота"><img id="mainCat" src="cat.png" alt="Твой кот" onerror="this.src='icon.png'"></button><div class="click-help">Нажимай на кота, чтобы собрать рыбки!</div><div class="notice" id="notice" role="status"></div></div><aside class="side"><div class="panel daily"><h2>🎁 Бонус дня</h2><p id="dailyText">Заходи каждый день за подарком!</p><div class="row"><strong>Награда: 🐟 <span id="dailyAmount">100</span></strong><button class="btn" id="dailyButton">Забрать</button></div></div><div class="panel"><h2>🚀 Быстрый старт</h2><div class="list" id="quickUpgrades"></div><button class="btn secondary" style="width:100%;margin-top:10px" data-open="upgrades">Все улучшения →</button></div></aside></section>
+<section id="upgrades" class="panel view tab-content hidden"><h2>⚡ Улучшения</h2><p class="label">Прокачай котика и собирай рыбки быстрее.</p><div class="list" id="upgradeList"></div></section>
+<section id="skins" class="panel view tab-content hidden"><h2>🎨 Коллекция скинов</h2><p class="label">Открывай образы и выбирай любимого кота.</p><div class="skin-grid" id="skinGrid"></div></section>
+<section id="mail" class="panel view tab-content hidden"><h2>✉️ Почта</h2><p class="label">Подарки, новости и сообщения от команды.</p><div class="list" id="mailList"></div></section>
+<section id="settings" class="panel view tab-content hidden"><h2>⚙️ Настройки</h2><div class="setting row"><div><strong>Звуки</strong><p class="label">Мяуканье при нажатии на кота</p></div><input id="soundToggle" type="checkbox" aria-label="Включить звуки"></div><div class="setting row"><div><strong>��нимации</strong><p class="label">Эффект нажатия и движения кота</p></div><input id="motionToggle" type="checkbox" checked aria-label="Включить анимации"></div><div class="setting"><strong>Сохранение</strong><p class="label">Прогресс сохраняется автоматически в этом браузере.</p><button class="btn secondary" id="exportButton">Скопировать сохранение</button></div><div class="setting"><strong>Сбросить игру</strong><p class="label">Удалит рыбки, улучшения и открытые скины.</p><button class="btn" id="resetButton" style="background:#ff7791">Сбросить прогресс</button></div></section>
+</main><footer class="footer">Игра сохраняется автоматически · Котост-кликер</footer></div>
+<audio id="meow" src="meow.ogg" preload="auto"></audio>
+<script>
+const KEY='kotost-clicker-save-v1';
+const UPGRADES=[{id:'paws',name:'Ловкие лапки',desc:'+1 рыбка за клик',base:15,kind:'click',amount:1},{id:'fish',name:'Запас вкусной рыбки',desc:'+5 рыбок за клик',base:80,kind:'click',amount:5},{id:'feeder',name:'Автокормушка',desc:'+1 рыбка в секунду',base:50,kind:'auto',amount:1},{id:'helper',name:'Кот-помощник',desc:'+5 рыбок в секунду',base:250,kind:'auto',amount:5},{id:'rocket',name:'Космическая доставка',desc:'+25 рыбок в секунду',base:1200,kind:'auto',amount:25}];
+const SKINS=[{id:'cat',name:'Классический',img:'cat.png',cost:0},{id:'gray',name:'Серый кот',img:'cat_gray.png',cost:300},{id:'golden',name:'Золотой кот',img:'cat_golden_v1.png',cost:1000},{id:'king',name:'Король котов',img:'king_cat.png',cost:5000},{id:'big',name:'Большой кот',img:'big_cat.png',cost:12000},{id:'boss1',name:'Босс I',img:'boss1_cat.png',cost:25000},{id:'boss2',name:'Босс II',img:'boss2_cat.png',cost:50000},{id:'boss3',name:'Босс III',img:'boss3_cat.png',cost:100000},{id:'boss4',name:'Босс IV',img:'boss4_cat.png',cost:250000},{id:'boss5',name:'Босс V',img:'boss5_cat.png',cost:500000}];
+const blank=()=>({fish:0,click:1,levels:{},skin:'cat',unlocked:['cat'],lastDaily:'',streak:0,claimedMail:[],sound:false,motion:true});
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Number.isFinite(x.fish)){return {...blank(),...x,levels:x.levels||{},unlocked:x.unlocked||['cat'],claimedMail:x.claimedMail||[]}}}catch(e){}return blank()}
+let g=load();const $=id=>document.getElementById(id);const cost=u=>Math.floor(u.base*Math.pow(1.55,g.levels[u.id]||0));const fmt=n=>Math.floor(n).toLocaleString('ru-RU');
+function save(){try{localStorage.setItem(KEY,JSON.stringify(g))}catch(e){}}
+function production(){return UPGRADES.filter(u=>u.kind==='auto').reduce((s,u)=>s+(g.levels[u.id]||0)*u.amount,0)}
+function render(){ $('fish').textContent=fmt(g.fish);$('score').textContent=fmt(g.fish);$('perClick').textContent=fmt(g.click);$('perSec').textContent=fmt(production());$('mainCat').src=(SKINS.find(s=>s.id===g.skin)||SKINS[0]).img;
+ const list=UPGRADES.map(u=>`<div class="item"><div><strong>${u.name}</strong><p>${u.desc} · уровень ${g.levels[u.id]||0}</p></div><button class="btn" data-buy="${u.id}" ${g.fish<cost(u)?'disabled':''}>🐟 ${fmt(cost(u))}</button></div>`).join('');$('upgradeList').innerHTML=list;$('quickUpgrades').innerHTML=UPGRADES.slice(0,2).map(u=>`<div class="item"><div><strong>${u.name}</strong><p>${u.desc}</p></div><button class="btn" data-buy="${u.id}" ${g.fish<cost(u)?'disabled':''}>🐟 ${fmt(cost(u))}</button></div>`).join('');
+ $('skinGrid').innerHTML=SKINS.map(s=>{const owned=g.unlocked.includes(s.id),selected=g.skin===s.id;return `<article class="skin ${selected?'selected':''}"><img src="${s.img}" alt="${s.name}" onerror="this.src='cat.png'"><div class="skin-name">${s.name}</div><button class="btn ${owned?'secondary':''}" data-skin="${s.id}" ${selected?'disabled':''}>${selected?'Выбран':owned?'Выбрать':'🐟 '+fmt(s.cost)}</button></article>`}).join('');
+ const today=new Date().toLocaleDateString('sv-SE');const claimed=g.lastDaily===today;$('dailyButton').disabled=claimed;$('dailyButton').textContent=claimed?'Уже получено':'Забрать';$('dailyText').textContent=claimed?'Загляни завтра за новым подарком!':`Серия входов: ${g.streak||0} дней. Забери ежедневный подарок!`;$('dailyAmount').textContent=fmt(100+Math.min(g.streak||0,6)*50);
+ const messages=[{id:'welcome',title:'Добро пожаловать!',text:'Начни кликать по котику и собери свою коллекцию скинов.',reward:50},{id:'gift1',title:'Подарок от команды',text:'Небольшой запас рыбок для начала приключения.',reward:100}];$('mailList').innerHTML=messages.map(m=>{const got=g.claimedMail.includes(m.id);return `<div class="item mail ${got?'':'unread'}"><div><strong>${m.title}</strong><p>${m.text}</p></div><button class="btn" data-mail="${m.id}" ${got?'disabled':''}>${got?'Получено':'Забрать · 🐟 '+m.reward}</button></div>`}).join('');$('mailBadge').textContent=messages.some(m=>!g.claimedMail.includes(m.id))?'•':'';$('soundToggle').checked=!!g.sound;$('motionToggle').checked=g.motion!==false;$('catButton').style.transition=g.motion===false?'none':'';document.querySelectorAll('[data-buy]').forEach(b=>b.disabled=g.fish<cost(UPGRADES.find(u=>u.id===b.dataset.buy)));}
+function notice(t){$('notice').textContent=t;setTimeout(()=>{$('notice').textContent=''},2000)}
+function openTab(id){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));document.querySelectorAll('.tab-content').forEach(s=>s.classList.toggle('hidden',s.id!==id));window.scrollTo({top:0,behavior:'smooth'})}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>openTab(b.dataset.tab));document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTab(b.dataset.open));
+document.addEventListener('click',e=>{const buy=e.target.closest('[data-buy]');if(buy){const u=UPGRADES.find(x=>x.id===buy.dataset.buy),c=cost(u);if(g.fish>=c){g.fish-=c;g.levels[u.id]=(g.levels[u.id]||0)+1;if(u.kind==='click')g.click+=u.amount;save();render();notice('Улучшение куплено!')}return}const skin=e.target.closest('[data-skin]');if(skin){const s=SKINS.find(x=>x.id===skin.dataset.skin);if(g.unlocked.includes(s.id))g.skin=s.id;else if(g.fish>=s.cost){g.fish-=s.cost;g.unlocked.push(s.id);g.skin=s.id;notice('Новый скин открыт!')}else return;save();render();return}const mail=e.target.closest('[data-mail]');if(mail&&!g.claimedMail.includes(mail.dataset.mail)){const r=mail.dataset.mail==='welcome'?50:100;g.fish+=r;g.claimedMail.push(mail.dataset.mail);save();render();notice('Подарок получен!')}});
+$('catButton').onclick=()=>{g.fish+=g.click;save();render();if(g.sound){const a=$('meow');a.currentTime=0;a.play().catch(()=>{})}};
+$('dailyButton').onclick=()=>{const today=new Date().toLocaleDateString('sv-SE');if(g.lastDaily===today)return;const yesterday=new Date(Date.now()-86400000).toLocaleDateString('sv-SE');g.streak=g.lastDaily===yesterday?(g.streak||0)+1:1;g.fish+=100+Math.min(g.streak-1,6)*50;g.lastDaily=today;save();render();notice('Ежедневный бонус получен!')};
+$('soundToggle').onchange=e=>{g.sound=e.target.checked;save()};$('motionToggle').onchange=e=>{g.motion=e.target.checked;save();render()};$('exportButton').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(g));notice('Сохранение скопировано!')}catch(e){notice('Не удалось скопировать.')} };
+$('resetButton').onclick=()=>{if(confirm('Точно удалить весь прогресс? Это действие нельзя отменить.')){g=blank();save();render();openTab('home');notice('Прогресс сброшен.')}};
+setInterval(()=>{const p=production();if(p){g.fish+=p;save();render()}},1000);render();
+</script></body></html>
