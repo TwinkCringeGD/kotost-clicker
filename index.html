@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff3d6">
+  <title>Котост-кликер</title>
+  <style>
+    :root { color-scheme: light; --ink: #3c2c24; --accent: #e8893c; --paper: #fffaf0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: var(--ink); font-family: system-ui, sans-serif; background: radial-gradient(circle at top, #fff8df, #f8d5a5); }
+    main { width: min(100%, 760px); padding: clamp(22px, 5vw, 42px); border: 3px solid #fff; border-radius: 28px; background: var(--paper); box-shadow: 0 18px 50px #70421f26; text-align: center; }
+    h1 { margin: 0 0 6px; font-size: clamp(2rem, 7vw, 3.2rem); }
+    .subtitle { margin: 0 0 22px; color: #806a5c; }
+    .score { font-size: clamp(2rem, 8vw, 3.6rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+    .per-click { color: #806a5c; }
+    .cat-button { display: grid; place-items: center; width: min(58vw, 260px); aspect-ratio: 1; margin: 18px auto; border: 0; border-radius: 50%; background: #ffe2a8; box-shadow: inset 0 -10px #eebd72, 0 10px 0 #d9a25e; cursor: pointer; transition: transform .08s, box-shadow .08s; user-select: none; }
+    .cat-button:hover { transform: translateY(-2px); }
+    .cat-button:active { transform: translateY(7px); box-shadow: inset 0 -4px #eebd72, 0 3px 0 #d9a25e; }
+    .cat { font-size: clamp(6rem, 24vw, 10rem); line-height: 1; }
+    .shop { display: grid; gap: 10px; margin-top: 24px; text-align: left; }
+    .shop h2 { margin: 0 0 4px; text-align: center; }
+    .upgrade { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 2px solid #f0dfc3; border-radius: 16px; background: #fff; }
+    .upgrade p { margin: 3px 0 0; color: #806a5c; font-size: .9rem; }
+    button.buy, .reset { border: 0; border-radius: 12px; padding: 11px 15px; color: #fff; background: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+    button.buy:disabled { background: #c9b9a8; cursor: not-allowed; }
+    .reset { margin-top: 22px; background: #806a5c; }
+    .notice { min-height: 1.4em; margin: 14px 0 0; color: #ad542d; }
+    @media (max-width: 430px) { .upgrade { align-items: flex-start; flex-direction: column; } button.buy { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Котост-кликер 🐾</h1>
+    <p class="subtitle">Кликай по котику и собирай вкусняшки!</p>
+    <div class="score" id="score" aria-live="polite">0</div>
+    <div class="per-click">вкусняшек за клик: <strong id="power">1</strong></div>
+    <button class="cat-button" id="catButton" type="button" aria-label="Погладить котика"><span class="cat" aria-hidden="true">🐱</span></button>
+    <section class="shop" aria-labelledby="shopTitle">
+      <h2 id="shopTitle">Улучшения</h2>
+      <div class="upgrade">
+        <div><strong>Лакомство для лапок</strong><p>+1 вкусняшка за клик · куплено: <span id="pawCount">0</span></p></div>
+        <button class="buy" id="pawUpgrade" type="button">Купить · <span id="pawCost">10</span></button>
+      </div>
+      <div class="upgrade">
+        <div><strong>Автоматическая кормушка</strong><p>+1 вкусняшка в секунду · куплено: <span id="feederCount">0</span></p></div>
+        <button class="buy" id="feederUpgrade" type="button">Купить · <span id="feederCost">25</span></button>
+      </div>
+    </section>
+    <p class="notice" id="notice" role="status"></p>
+    <button class="reset" id="resetButton" type="button">Начать заново</button>
+  </main>
+  <script>
+    const SAVE_KEY = 'kotost-clicker-save-v1';
+    const freshGame = () => ({ treats: 0, power: 1, paws: 0, feeders: 0 });
+    let game = loadGame();
+    let noticeTimer;
+    function loadGame() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (saved && Number.isFinite(saved.treats) && Number.isFinite(saved.power)) {
+          return { ...freshGame(), ...saved };
+        }
+      } catch (_) { /* Если сохранение повреждено, начинаем новую игру. */ }
+      return freshGame();
+    }
+    const pawCost = () => Math.floor(10 * Math.pow(1.65, game.paws));
+    const feederCost = () => Math.floor(25 * Math.pow(1.7, game.feeders));
+    function saveGame() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch (_) { /* Игра продолжит работать без сохранения. */ }
+    }
+    function render() {
+      document.getElementById('score').textContent = Math.floor(game.treats).toLocaleString('ru-RU');
+      document.getElementById('power').textContent = game.power.toLocaleString('ru-RU');
+      document.getElementById('pawCount').textContent = game.paws;
+      document.getElementById('feederCount').textContent = game.feeders;
+      document.getElementById('pawCost').textContent = pawCost().toLocaleString('ru-RU');
+      document.getElementById('feederCost').textContent = feederCost().toLocaleString('ru-RU');
+      document.getElementById('pawUpgrade').disabled = game.treats < pawCost();
+      document.getElementById('feederUpgrade').disabled = game.treats < feederCost();
+    }
+    function showNotice(message) {
+      const el = document.getElementById('notice');
+      el.textContent = message;
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { el.textContent = ''; }, 1800);
+    }
+    document.getElementById('catButton').addEventListener('click', () => {
+      game.treats += game.power;
+      saveGame(); render();
+    });
+    document.getElementById('pawUpgrade').addEventListener('click', () => {
+      const cost = pawCost();
+      if (game.treats < cost) return;
+      game.treats -= cost; game.paws++; game.power++;
+      saveGame(); render(); showNotice('Котик стал ловчее!');
+    });
+    document.getElementById('feederUpgrade').addEventListener('click', () => {
+      const cost = feederCost();
+      if (game.treats < cost) return;
+      game.treats -= cost; game.feeders++;
+      saveGame(); render(); showNotice('Кормушка приносит вкусняшки!');
+    });
+    document.getElementById('resetButton').addEventListener('click', () => {
+      if (!confirm('Точно начать заново? Сохранение будет удалено.')) return;
+      game = freshGame(); saveGame(); render(); showNotice('Новая игра началась!');
+    });
+    setInterval(() => {
+      if (game.feeders > 0) { game.treats += game.feeders; saveGame(); render(); }
+    }, 1000);
+    render();
+  </script>
+</body>
+</html>
