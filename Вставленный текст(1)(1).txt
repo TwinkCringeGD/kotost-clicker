@@ -1,0 +1,2964 @@
+import math
+import os
+import random
+import datetime
+import json
+import base64
+from pathlib import Path
+
+from kivy.app import App
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.image import Image
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.progressbar import ProgressBar
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.uix.screenmanager import ScreenManager, Screen
+from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.core.audio import SoundLoader
+from kivy.graphics import Color, Rectangle, Ellipse, Line, PushMatrix, PopMatrix, Rotate
+from kivy.animation import Animation
+from kivy.storage.jsonstore import JsonStore
+from kivy.metrics import dp, sp
+from kivy.uix.popup import Popup as KivyPopup
+from kivy.uix.widget import Widget
+from kivy.uix.relativelayout import RelativeLayout
+
+
+Window.clearcolor = (0.15, 0.18, 0.28, 1)
+NL = chr(10)
+
+SOUND_POOL_SIZE = 10
+FINAL_GOAL = 1000000
+MAX_LEVEL = 50
+
+ASSET_DIR = Path(__file__).resolve().parent
+
+
+def asset_path(filename):
+    return str(ASSET_DIR / filename)
+
+
+SKINS = [
+    {"id": "mini", "name": "Мини Котость", "file": "cat.png", "need": 0, "boost": 1, "type": "score"},
+    {"id": "big", "name": "Большая Котость", "file": "big_cat.png", "need": 100000, "boost": 2, "type": "score"},
+    {"id": "gray", "name": "Серая Котость", "file": "cat_gray.png", "need": 500000, "boost": 5, "type": "score"},
+    {"id": "golden", "name": "Золотая Котость", "file": "cat_golden_v1.png", "need": 50, "boost": 7.5, "type": "golden"},
+    {"id": "galaxy", "name": "Галактическая Котость", "file": "galaxy.png", "need": 1000000, "boost": 10, "type": "galaxy"},
+]
+
+ACHIEVEMENTS = [
+    {"id": "first_click", "name": "Первый клик", "desc": "Сделай 1 клик", "type": "clicks", "need": 1},
+    {"id": "click_1000", "name": "Мяу-мастер", "desc": "1000 кликов", "type": "clicks", "need": 1000},
+    {"id": "click_10000", "name": "Клик-машина", "desc": "10000 кликов", "type": "clicks", "need": 10000},
+    {"id": "score_100", "name": "Сотня", "desc": "100 котостей", "type": "score", "need": 100},
+    {"id": "score_1000", "name": "Тысячник", "desc": "1000 котостей", "type": "score", "need": 1000},
+    {"id": "score_1000000", "name": "Миллионер", "desc": "1 000 000 котостей", "type": "score", "need": 1000000},
+    {"id": "buy_10", "name": "Шопоголик", "desc": "Купить 10 улучшений", "type": "buy", "need": 10},
+    {"id": "buy_100", "name": "Магазин-маньяк", "desc": "Купить 100 улучшений", "type": "buy", "need": 100},
+    {"id": "crown", "name": "Король котов", "desc": "Купить Корону", "type": "crown", "need": 1},
+    {"id": "golden_5", "name": "Ловец удачи", "desc": "5 золотых котов", "type": "golden", "need": 5},
+    {"id": "golden_25", "name": "Золотой охотник", "desc": "25 золотых котов", "type": "golden", "need": 25},
+    {"id": "palace", "name": "Дворец построен", "desc": "Купить Кошачий дворец", "type": "palace", "need": 1},
+    {"id": "skin_mini", "name": "Новые Начинания", "desc": "Получить Мини Котость", "type": "skin_mini", "need": 1},
+    {"id": "skin_big", "name": "Теперь Взрослый", "desc": "Получить Большую Котость", "type": "skin_big", "need": 1},
+    {"id": "skin_gray", "name": "Теперь Серый", "desc": "Получить Серую Котость", "type": "skin_gray", "need": 1},
+    {"id": "skin_golden", "name": "В золоте", "desc": "Получить Золотую Котость", "type": "skin_golden", "need": 1},
+    {"id": "skin_galaxy", "name": "Наконец то", "desc": "Получить Галактическую Котость", "type": "skin_galaxy", "need": 1},
+    {"id": "see_you", "name": "Увидимся Ещё", "desc": "Дворец + 8 улучшений x50 + 5 скинов", "type": "legendary", "need": 1},
+]
+
+SETTINGS_DEFAULTS = {
+    "music": True,
+    "sounds": True,
+    "toasts": True,
+    "show_cps": True,
+}
+
+
+class Toast(Label):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.size_hint = (0.9, None)
+        self.height = dp(50)
+        self.pos_hint = {"center_x": 0.5, "top": 0.98}
+        self.opacity = 0
+        self.font_size = sp(16)
+        self.color = (1, 1, 1, 1)
+        self.halign = "center"
+        self.valign = "middle"
+        self.markup = True
+        self.bold = True
+
+        with self.canvas.before:
+            self.bg_color = Color(0.20, 0.20, 0.30, 0.95)
+            self.bg_rect = Rectangle(pos=self.pos, size=self.size)
+
+        self.bind(pos=self._update_bg, size=self._update_bg)
+
+    def _update_bg(self, *_):
+        self.bg_rect.pos = self.pos
+        self.bg_rect.size = self.size
+
+    def set_color(self, color):
+        self.bg_color.rgba = color
+
+
+class SplashScreen(Screen):
+    def __init__(app_root, **kwargs):
+        super().__init__(**kwargs)
+        app_root.app = app_root
+        app_root.progress_value = 0
+        app_root._progress_event = None
+        app_root._pulse_event = None
+        app_root.pulse_size = dp(180)
+        app_root.pulse_dir = 1
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=dp(20),
+            spacing=dp(8),
+        )
+        layout.add_widget(Label(text="", size_hint_y=0.15))
+
+        app_root.cat_img = None
+        cat_file = asset_path("cat.png")
+        if os.path.isfile(cat_file):
+            app_root.cat_img = Image(
+                source=cat_file,
+                size_hint=(None, None),
+                size=(app_root.pulse_size, app_root.pulse_size),
+                pos_hint={"center_x": 0.5},
+                allow_stretch=True,
+                keep_ratio=True,
+            )
+            layout.add_widget(app_root.cat_img)
+
+        layout.add_widget(Label(text="", size_hint_y=None, height=dp(10)))
+        layout.add_widget(
+            Label(
+                text="[b]КОТОСТЬ КЛИКЕР[/b]",
+                markup=True,
+                font_size=sp(30),
+                size_hint_y=None,
+                height=dp(50),
+                color=(1, 0.9, 0.5, 1),
+            )
+        )
+        layout.add_widget(Label(text="", size_hint_y=None, height=dp(15)))
+
+        app_root.progress = ProgressBar(
+            max=100,
+            value=0,
+            size_hint_y=None,
+            height=dp(28),
+        )
+        layout.add_widget(app_root.progress)
+
+        app_root.loading_label = Label(
+            text="Загрузка котиков...",
+            font_size=sp(16),
+            size_hint_y=None,
+            height=dp(30),
+            color=(0.8, 0.9, 1, 1),
+        )
+        layout.add_widget(app_root.loading_label)
+        layout.add_widget(Label(text="", size_hint_y=0.15))
+        layout.add_widget(
+            Label(
+                text="v1.0.1 Small Update",
+                font_size=sp(12),
+                size_hint_y=None,
+                height=dp(25),
+                color=(0.5, 0.5, 0.5, 1),
+            )
+        )
+        app_root.add_widget(layout)
+
+        app_root._progress_event = Clock.schedule_interval(app_root.update_progress, 0.05)
+        app_root._pulse_event = Clock.schedule_interval(app_root.pulse_cat, 0.05)
+
+    def pulse_cat(app_root, dt):
+        if app_root.cat_img is None:
+            return
+
+        app_root.pulse_size += app_root.pulse_dir * 2
+        if app_root.pulse_size >= dp(200):
+            app_root.pulse_dir = -1
+        elif app_root.pulse_size <= dp(160):
+            app_root.pulse_dir = 1
+        app_root.cat_img.size = (app_root.pulse_size, app_root.pulse_size)
+
+    def update_progress(app_root, dt):
+        app_root.progress_value += 2
+        app_root.progress_value = min(app_root.progress_value, 100)
+        app_root.progress.value = app_root.progress_value
+
+        if app_root.progress_value < 20:
+            app_root.loading_label.text = "Загрузка котиков..."
+        elif app_root.progress_value < 40:
+            app_root.loading_label.text = "Подготовка мяу..."
+        elif app_root.progress_value < 60:
+            app_root.loading_label.text = "Настройка мурчания..."
+        elif app_root.progress_value < 80:
+            app_root.loading_label.text = "Загрузка скинов..."
+        elif app_root.progress_value < 95:
+            app_root.loading_label.text = "Почти готово..."
+        else:
+            app_root.loading_label.text = "Готово!"
+
+        if app_root.progress_value >= 100:
+            if app_root._progress_event:
+                app_root._progress_event.cancel()
+                app_root._progress_event = None
+            if app_root._pulse_event:
+                app_root._pulse_event.cancel()
+                app_root._pulse_event = None
+            Clock.schedule_once(app_root.go_to_game, 0.5)
+            return False
+        return True
+
+    def go_to_game(app_root, dt):
+        app_root.app_root.sm.current = "game"
+
+
+class GoldenCat(Image):
+    def __init__(self, on_click_callback, **kwargs):
+        source = None
+        for name in ("golden_cat.png", "golden_cat.jpg"):
+            filename = asset_path(name)
+            if os.path.isfile(filename):
+                source = filename
+                break
+        super().__init__(source=source, **kwargs) if source else super().__init__(**kwargs)
+
+        self.allow_stretch = True
+        self.keep_ratio = True
+        self.size_hint = (None, None)
+        self.size = (dp(140), dp(140))
+        self.opacity = 0
+        self.on_click_callback = on_click_callback
+        self.active = False
+        self._timeout_event = None
+
+    def spawn(self, parent_widget):
+        if self.active:
+            return
+        self.active = True
+        parent_w = parent_widget.width
+        parent_h = parent_widget.height
+        margin = dp(20)
+        x = random.uniform(margin, max(margin + 1, parent_w - self.width - margin))
+        y = random.uniform(margin, max(margin + 1, parent_h - self.height - margin))
+        self.pos = (x, y)
+        self.opacity = 1
+        self._timeout_event = Clock.schedule_once(self._disappear, 5)
+
+    def _disappear(self, dt):
+        if self.active:
+            self.active = False
+            self.opacity = 0
+            self._timeout_event = None
+
+    def on_touch_down(self, touch):
+        if self.active and self.collide_point(*touch.pos):
+            self.active = False
+            self.opacity = 0
+            if self._timeout_event:
+                self._timeout_event.cancel()
+                self._timeout_event = None
+            self.on_click_callback()
+            return True
+        return super().on_touch_down(touch)
+
+
+class CatButton(Button):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+        self.background_color = (0, 0, 0, 0)
+        self.background_normal = ""
+        self.cat_img = Image(
+            source=asset_path("cat.png"),
+            allow_stretch=True,
+            keep_ratio=True,
+            size_hint=(None, None),
+        )
+        self.add_widget(self.cat_img)
+        self.bind(pos=self._sync_size, size=self._sync_size)
+        self._sync_size()
+
+        self.meow_pool = []
+        snd_path = None
+        for snd_name in ("meow.ogg", "meow.wav", "meow.mp3"):
+            candidate = asset_path(snd_name)
+            if os.path.isfile(candidate):
+                snd_path = candidate
+                break
+        if snd_path:
+            for _ in range(SOUND_POOL_SIZE):
+                snd = SoundLoader.load(snd_path)
+                if snd:
+                    self.meow_pool.append(snd)
+
+        self._sound_index = 0
+        self._press_alpha = 0
+
+    def _sync_size(self, *args):
+        self.cat_img.pos = self.pos
+        self.cat_img.size = self.size
+
+    def update_skin(self, filename):
+        full = asset_path(filename)
+        if os.path.isfile(full):
+            self.cat_img.source = full
+
+    def _play_meow(self):
+        if not self.app_root.settings.get("sounds", True):
+            return
+        if not self.meow_pool:
+            return
+        snd = self.meow_pool[self._sound_index]
+        self._sound_index = (self._sound_index + 1) % len(self.meow_pool)
+        snd.play()
+
+    def on_press(self):
+        self._press_alpha = 0.4
+        self._play_meow()
+
+    def update_anim(self, dt):
+        if self._press_alpha > 0:
+            self._press_alpha = max(0, self._press_alpha - dt * 2)
+            self.cat_img.opacity = 1 - self._press_alpha * 0.5
+
+
+class GameScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+
+        main_layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(10), dp(10), dp(10), dp(85)],
+            spacing=dp(5),
+        )
+        main_layout.add_widget(
+            Label(
+                text="[b]КОТОСТЬ КЛИКЕР[/b]",
+                markup=True,
+                font_size=sp(22),
+                size_hint_y=None,
+                height=dp(40),
+                color=(1, 0.9, 0.5, 1),
+            )
+        )
+        self.score_label = Label(
+            text="0 Котостей",
+            font_size=sp(32),
+            size_hint_y=None,
+            height=dp(60),
+            color=(1, 1, 1, 1),
+            bold=True,
+        )
+        main_layout.add_widget(self.score_label)
+
+        self.bonus_label = Label(
+            text="",
+            font_size=sp(16),
+            size_hint_y=None,
+            height=dp(25),
+            color=(1, 0.8, 0.2, 1),
+            bold=True,
+        )
+        main_layout.add_widget(self.bonus_label)
+
+        self.daily_label = Label(
+            text="",
+            font_size=sp(13),
+            size_hint_y=None,
+            height=dp(22),
+            color=(1, 0.7, 0.9, 1),
+        )
+        main_layout.add_widget(self.daily_label)
+
+        self.quest_label = Label(
+            text="",
+            font_size=sp(13),
+            size_hint_y=None,
+            height=dp(22),
+            color=(0.6, 1, 0.8, 1),
+        )
+        main_layout.add_widget(self.quest_label)
+
+        cat_btn = CatButton(app_root, size_hint_y=1)
+        cat_btn.bind(on_release=app_root.click_cat)
+        app_root.cat_btn = cat_btn
+        main_layout.add_widget(cat_btn)
+
+        self.info_label = Label(
+            text="+1 за клик  |  0 / сек",
+            font_size=sp(17),
+            size_hint_y=None,
+            height=dp(32),
+            color=(0.8, 0.9, 1, 1),
+        )
+        main_layout.add_widget(self.info_label)
+
+        self.progress_label = Label(
+            text="Прогресс: 0 / 1 000 000",
+            font_size=sp(13),
+            size_hint_y=None,
+            height=dp(20),
+            color=(0.7, 0.9, 0.7, 1),
+        )
+        main_layout.add_widget(self.progress_label)
+
+        self.progress_bar = ProgressBar(
+            max=FINAL_GOAL,
+            value=0,
+            size_hint_y=None,
+            height=dp(18),
+        )
+        main_layout.add_widget(self.progress_bar)
+        self.add_widget(main_layout)
+
+    def refresh(self):
+        root = self.app_root
+        self.score_label.text = str(int(root.score)) + " Котостей"
+
+        if root.settings.get("show_cps", True):
+            self.info_label.text = (
+                "+"
+                + str(int(root.click_power * root.get_skin_boost()))
+                + " за клик  |  "
+                + str(int(root.cps * root.get_skin_boost()))
+                + " / сек"
+            )
+        else:
+            self.info_label.text = (
+                "+"
+                + str(int(root.click_power * root.get_skin_boost()))
+                + " за клик"
+            )
+
+        self.progress_bar.value = min(root.score, FINAL_GOAL)
+        self.progress_label.text = (
+            "Прогресс: "
+            + str(int(min(root.score, FINAL_GOAL)))
+            + " / 1 000 000"
+        )
+        self.bonus_label.text = root.bonus_label_text
+        self.daily_label.text = root.daily_label_text
+        self.quest_label.text = root.quest_label_text
+
+
+class ShopScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(10), dp(10), dp(10), dp(85)],
+            spacing=dp(8),
+        )
+        layout.add_widget(
+            Label(
+                text="[b]МАГАЗИН[/b]",
+                markup=True,
+                font_size=sp(22),
+                size_hint_y=None,
+                height=dp(45),
+                color=(1, 0.8, 0.4, 1),
+            )
+        )
+
+        self.score_label = Label(
+            text="0 Котостей",
+            font_size=sp(20),
+            size_hint_y=None,
+            height=dp(35),
+            bold=True,
+        )
+        layout.add_widget(self.score_label)
+
+        scroll = ScrollView(size_hint=(1, 1))
+        shop_box = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(8),
+            padding=dp(5),
+        )
+        shop_box.bind(minimum_height=shop_box.setter("height"))
+
+        self.upgrade_buttons = []
+        for upgrade in app_root.upgrades:
+            button = Button(
+                text="",
+                font_size=sp(15),
+                size_hint_y=None,
+                height=dp(70),
+                background_normal="",
+                background_color=(0.25, 0.35, 0.55, 1),
+            )
+            button.bind(
+                on_release=lambda b, u=upgrade: app_root.buy_upgrade(u)
+            )
+            self.upgrade_buttons.append(button)
+            shop_box.add_widget(button)
+
+        scroll.add_widget(shop_box)
+        layout.add_widget(scroll)
+        self.add_widget(layout)
+
+    def refresh(self):
+        root = self.app_root
+        self.score_label.text = str(int(root.score)) + " Котостей"
+
+        for button, upgrade in zip(self.upgrade_buttons, root.upgrades):
+            if upgrade["count"] >= MAX_LEVEL:
+                button.text = (
+                    upgrade["name"]
+                    + NL
+                    + "МАКС [x"
+                    + str(MAX_LEVEL)
+                    + "]"
+                )
+                button.background_color = (0.4, 0.4, 0.4, 1)
+            else:
+                price = root.price_of(upgrade)
+                button.text = (
+                    upgrade["name"]
+                    + NL
+                    + upgrade["desc"]
+                    + "  -  "
+                    + str(price)
+                    + "  [x"
+                    + str(upgrade["count"])
+                    + "/"
+                    + str(MAX_LEVEL)
+                    + "]"
+                )
+                if root.score >= price:
+                    button.background_color = (0.25, 0.65, 0.35, 1)
+                else:
+                    button.background_color = (0.25, 0.35, 0.55, 1)
+
+
+class SkinsScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(10), dp(10), dp(10), dp(85)],
+            spacing=dp(5),
+        )
+        layout.add_widget(
+            Label(
+                text="[b]ВЫБОР КОТОСТИ[/b]",
+                markup=True,
+                font_size=sp(20),
+                size_hint_y=None,
+                height=dp(40),
+                color=(0.6, 0.9, 1, 1),
+            )
+        )
+
+        self.score_label = Label(
+            text="0 Котостей",
+            font_size=sp(16),
+            size_hint_y=None,
+            height=dp(28),
+            bold=True,
+        )
+        layout.add_widget(self.score_label)
+
+        scroll = ScrollView(size_hint=(1, 1))
+        box = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(8),
+            padding=dp(5),
+        )
+        box.bind(minimum_height=box.setter("height"))
+
+        self.skin_buttons = {}
+        for skin in SKINS:
+            button = Button(
+                text="",
+                font_size=sp(14),
+                size_hint_y=None,
+                height=dp(90),
+                background_normal="",
+                background_color=(0.25, 0.35, 0.55, 1),
+                markup=True,
+            )
+            button.bind(
+                on_release=lambda b, s=skin: app_root.select_skin(s)
+            )
+            self.skin_buttons[skin["id"]] = button
+            box.add_widget(button)
+
+        scroll.add_widget(box)
+        layout.add_widget(scroll)
+        self.add_widget(layout)
+
+    def refresh(self):
+        root = self.app_root
+        self.score_label.text = str(int(root.score)) + " Котостей"
+
+        for skin in SKINS:
+            button = self.skin_buttons[skin["id"]]
+            unlocked = root.is_skin_unlocked(skin)
+            active = root.current_skin == skin["id"]
+
+            if active:
+                button.text = (
+                    "[b]"
+                    + skin["name"]
+                    + "[/b]  (x"
+                    + str(skin["boost"])
+                    + ")"
+                    + NL
+                    + "[color=00FF00]АКТИВЕН[/color]"
+                )
+                button.background_color = (0.20, 0.70, 0.30, 1)
+            elif unlocked:
+                button.text = (
+                    "[b]"
+                    + skin["name"]
+                    + "[/b]  (x"
+                    + str(skin["boost"])
+                    + ")"
+                    + NL
+                    + "[color=00FF00]НАЖМИ, ЧТОБЫ ВЫБРАТЬ[/color]"
+                )
+                button.background_color = (0.30, 0.50, 0.80, 1)
+            else:
+                need = root.skin_progress_text(skin)
+                pct = root.skin_progress_percent(skin)
+                bar = root.make_progress_bar_str(pct)
+                button.text = (
+                    "[b]"
+                    + skin["name"]
+                    + "[/b]  (x"
+                    + str(skin["boost"])
+                    + ")"
+                    + NL
+                    + "Нужно: "
+                    + need
+                    + NL
+                    + "[color=888888]"
+                    + bar
+                    + " "
+                    + str(int(pct))
+                    + "%[/color]"
+                )
+                button.background_color = (0.35, 0.35, 0.40, 1)
+
+
+class AchievementsScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(10), dp(10), dp(10), dp(85)],
+            spacing=dp(5),
+        )
+        layout.add_widget(
+            Label(
+                text="[b]АЧИВКИ[/b]",
+                markup=True,
+                font_size=sp(20),
+                size_hint_y=None,
+                height=dp(40),
+                color=(1, 0.8, 0.3, 1),
+            )
+        )
+
+        self.progress_label = Label(
+            text="",
+            font_size=sp(15),
+            size_hint_y=None,
+            height=dp(28),
+            color=(0.8, 1, 0.8, 1),
+            bold=True,
+        )
+        layout.add_widget(self.progress_label)
+
+        scroll = ScrollView(size_hint=(1, 1))
+        box = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(12),
+            padding=dp(5),
+        )
+        box.bind(minimum_height=box.setter("height"))
+        self.ach_labels = {}
+
+        for achievement in ACHIEVEMENTS:
+            outer = BoxLayout(
+                orientation="vertical",
+                size_hint_y=None,
+                height=dp(115),
+                padding=dp(3),
+            )
+            with outer.canvas.before:
+                outer.border_color = Color(0.5, 0.5, 0.5, 1)
+                outer.border_rect = Rectangle(
+                    pos=outer.pos,
+                    size=outer.size,
+                )
+
+            inner = BoxLayout(
+                orientation="vertical",
+                size_hint=(1, 1),
+                padding=[dp(10), dp(5), dp(10), dp(5)],
+            )
+            with inner.canvas.before:
+                inner.inner_color = Color(0.18, 0.20, 0.30, 1)
+                inner.inner_rect = Rectangle(
+                    pos=inner.pos,
+                    size=inner.size,
+                )
+
+            title = Label(
+                text="",
+                font_size=sp(14),
+                size_hint_y=None,
+                height=dp(28),
+                halign="left",
+                valign="middle",
+                markup=True,
+            )
+            title.bind(
+                size=lambda label, value: setattr(
+                    label,
+                    "text_size",
+                    (value[0], value[1]),
+                )
+            )
+            desc = Label(
+                text="",
+                font_size=sp(12),
+                size_hint_y=None,
+                height=dp(26),
+                halign="left",
+                valign="middle",
+                markup=True,
+                color=(0.8, 0.8, 0.8, 1),
+            )
+            desc.bind(
+                size=lambda label, value: setattr(
+                    label,
+                    "text_size",
+                    (value[0], value[1]),
+                )
+            )
+            bar = Label(
+                text="",
+                font_size=sp(12),
+                size_hint_y=None,
+                height=dp(26),
+                halign="left",
+                valign="middle",
+                markup=True,
+            )
+            bar.bind(
+                size=lambda label, value: setattr(
+                    label,
+                    "text_size",
+                    (value[0], value[1]),
+                )
+            )
+
+            outer.add_widget(inner)
+            inner.add_widget(title)
+            inner.add_widget(desc)
+            inner.add_widget(bar)
+
+            outer.bind(
+                pos=lambda widget, value: setattr(
+                    widget.border_rect,
+                    "pos",
+                    widget.pos,
+                ),
+                size=lambda widget, value: setattr(
+                    widget.border_rect,
+                    "size",
+                    widget.size,
+                ),
+            )
+            inner.bind(
+                pos=lambda widget, value: setattr(
+                    widget.inner_rect,
+                    "pos",
+                    widget.pos,
+                ),
+                size=lambda widget, value: setattr(
+                    widget.inner_rect,
+                    "size",
+                    widget.size,
+                ),
+            )
+
+            self.ach_labels[achievement["id"]] = (
+                outer,
+                title,
+                desc,
+                bar,
+            )
+            box.add_widget(outer)
+
+        scroll.add_widget(box)
+        layout.add_widget(scroll)
+        self.add_widget(layout)
+
+    def refresh(self):
+        root = self.app_root
+        got = len(root.achievements)
+        self.progress_label.text = (
+            "Получено: "
+            + str(got)
+            + " / "
+            + str(len(ACHIEVEMENTS))
+        )
+
+        for achievement in ACHIEVEMENTS:
+            outer, title, desc, bar = self.ach_labels[achievement["id"]]
+            is_got = achievement["id"] in root.achievements
+            pct = root.ach_progress_percent(achievement)
+            progress_bar = root.make_progress_bar_str(pct)
+
+            if is_got:
+                title.text = (
+                    "[color=00FF00][V][/color] [b]"
+                    + achievement["name"]
+                    + "[/b]   ["
+                    + str(int(pct))
+                    + "%]"
+                )
+                desc.text = achievement["desc"]
+                bar.text = "[color=00FF00]ПОЛУЧЕНО![/color]"
+                outer.border_color.rgba = (0, 1, 0, 1)
+            else:
+                title.text = (
+                    "[color=888888][ ][/color] [b]"
+                    + achievement["name"]
+                    + "[/b]   ["
+                    + str(int(pct))
+                    + "%]"
+                )
+                desc.text = achievement["desc"]
+                bar.text = "[color=888888]" + progress_bar + "[/color]"
+                outer.border_color.rgba = (0.5, 0.5, 0.5, 1)
+
+
+class MailScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(10), dp(10), dp(10), dp(85)],
+            spacing=dp(5),
+        )
+        layout.add_widget(
+            Label(
+                text="[b]ПОЧТА[/b]",
+                markup=True,
+                font_size=sp(22),
+                size_hint_y=None,
+                height=dp(45),
+                color=(1, 0.7, 0.9, 1),
+            )
+        )
+
+        scroll = ScrollView(size_hint=(1, 1))
+        box = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(10),
+            padding=dp(5),
+        )
+        box.bind(minimum_height=box.setter("height"))
+
+        self.daily_claim_btn = Button(
+            text="ЗАБРАТЬ БОНУС ДНЯ",
+            font_size=sp(15),
+            size_hint_y=None,
+            height=dp(60),
+            background_normal="",
+            background_color=(0.3, 0.7, 0.3, 1),
+            bold=True,
+        )
+        self.daily_claim_btn.bind(
+            on_release=lambda b: app_root.claim_daily_bonus()
+        )
+        box.add_widget(self.daily_claim_btn)
+
+        self.daily_label = Label(
+            text="",
+            font_size=sp(15),
+            size_hint_y=None,
+            height=dp(80),
+            halign="left",
+            valign="middle",
+            markup=True,
+            padding=(dp(10), dp(5)),
+        )
+        self.daily_label.bind(
+            size=lambda label, value: setattr(
+                label,
+                "text_size",
+                (value[0] - dp(20), value[1]),
+            )
+        )
+        box.add_widget(self.daily_label)
+
+        box.add_widget(
+            Label(
+                text="[b]ИСТОРИЯ АЧИВОК[/b]",
+                markup=True,
+                font_size=sp(16),
+                size_hint_y=None,
+                height=dp(30),
+                color=(1, 0.9, 0.3, 1),
+            )
+        )
+
+        self.ach_history_label = Label(
+            text="",
+            font_size=sp(14),
+            size_hint_y=None,
+            height=dp(300),
+            halign="left",
+            valign="top",
+            markup=True,
+            padding=(dp(10), dp(5)),
+        )
+        self.ach_history_label.bind(
+            size=lambda label, value: setattr(
+                label,
+                "text_size",
+                (value[0] - dp(20), value[1]),
+            )
+        )
+        box.add_widget(self.ach_history_label)
+
+        scroll.add_widget(box)
+        layout.add_widget(scroll)
+        self.add_widget(layout)
+
+    def refresh(self):
+        root = self.app_root
+
+        if root.daily_received_today:
+            self.daily_claim_btn.text = "ПОЛУЧЕНО СЕГОДНЯ"
+            self.daily_claim_btn.background_color = (0.4, 0.4, 0.4, 1)
+            self.daily_claim_btn.disabled = True
+            self.daily_label.text = (
+                "[b]БОНУС ДНЯ[/b]"
+                + NL
+                + "Серия: "
+                + str(root.daily_streak)
+                + " дней"
+                + NL
+                + "[color=00FF00]Получено![/color]"
+            )
+        else:
+            self.daily_claim_btn.text = "ЗАБРАТЬ БОНУС ДНЯ"
+            self.daily_claim_btn.background_color = (0.3, 0.7, 0.3, 1)
+            self.daily_claim_btn.disabled = False
+            next_bonus = min(100 * (2 ** root.daily_streak), 6400)
+            self.daily_label.text = (
+                "[b]БОНУС ДНЯ[/b]"
+                + NL
+                + "Серия: "
+                + str(root.daily_streak + 1)
+                + " дней"
+                + NL
+                + "Награда: +"
+                + str(next_bonus)
+            )
+
+        got = [
+            achievement
+            for achievement in ACHIEVEMENTS
+            if achievement["id"] in root.achievements
+        ]
+        if got:
+            text = ""
+            for achievement in got[-10:]:
+                text += (
+                    "[color=00FF00][V][/color] "
+                    + achievement["name"]
+                    + NL
+                )
+            self.ach_history_label.text = text
+        else:
+            self.ach_history_label.text = (
+                "[color=888888]Пока нет ачивок[/color]"
+            )
+
+
+class PalaceBossProjectile(Widget):
+    def __init__(self, kind, damage=1, size=dp(42), **kwargs):
+        super().__init__(**kwargs)
+        self.kind = kind
+        self.damage = damage
+        self.vel_x = 0
+        self.vel_y = -260
+        self.gravity = False
+        self.homing = False
+        self.homing_speed = 170
+        self.hitbox_scale = 0.30
+        self.hits_left = 0
+        self.size_hint = (None, None)
+        self.size = (size, size)
+
+        filenames = {
+            "gold": "gold.png",
+            "earth": "earth.png",
+            "moon": "moon.png",
+            "asteroid": "asteroid.png",
+            "rad_crystal": "rad_crystal.png",
+            "rad_rain": "rad_rain.png",
+            "rad_blast": "rad_blast.png",
+            "fake_attack": "fake_attack.png",
+            "ghost": "ghost.png",
+            "artifact": "artifact.png",
+            "spear": "spear.png",
+            "rock": "rock.png",
+            "fish": "fish.png",
+        }
+        colors = {
+            "gold": (1.0, 0.75, 0.12, 1),
+            "earth": (0.50, 0.72, 0.30, 1),
+            "moon": (0.72, 0.76, 1.0, 1),
+            "asteroid": (0.55, 0.48, 0.42, 1),
+            "rad_crystal": (0.15, 1.0, 0.58, 1),
+            "rad_rain": (0.20, 0.90, 0.42, 1),
+            "rad_blast": (0.20, 1.0, 0.40, 1),
+            "fake_attack": (0.68, 0.38, 1.0, 1),
+            "ghost": (0.75, 0.82, 1.0, 1),
+            "artifact": (0.82, 0.60, 0.22, 1),
+            "spear": (0.88, 0.88, 0.95, 1),
+            "rock": (0.58, 0.52, 0.44, 1),
+            "fish": (0.50, 0.82, 1.0, 1),
+        }
+
+        filename = filenames.get(kind)
+        full = asset_path(filename) if filename else ""
+
+        if full and os.path.isfile(full):
+            self.visual = Image(
+                source=full,
+                size_hint=(1, 1),
+                allow_stretch=True,
+                keep_ratio=True,
+            )
+            self.add_widget(self.visual)
+        else:
+            self.visual = None
+            with self.canvas:
+                Color(*colors.get(kind, (0.8, 0.8, 0.8, 1)))
+                self.shape = Ellipse(pos=self.pos, size=self.size)
+            self.bind(pos=self._update_shape, size=self._update_shape)
+
+    def _update_shape(self, *_):
+        if hasattr(self, "shape"):
+            self.shape.pos = self.pos
+            self.shape.size = self.size
+
+    def aim_at(self, target_x, target_y, speed=260):
+        dx = target_x - self.center_x
+        dy = target_y - self.center_y
+        distance = max(1, math.hypot(dx, dy))
+        self.vel_x = dx / distance * speed
+        self.vel_y = dy / distance * speed
+
+
+class BossVisual(FloatLayout):
+    def __init__(self, filename, fallback_color, **kwargs):
+        super().__init__(**kwargs)
+        self.size_hint = (None, None)
+        self.size = (dp(150), dp(150))
+
+        full = asset_path(filename)
+        if os.path.isfile(full):
+            self.image = Image(
+                source=full,
+                size_hint=(1, 1),
+                allow_stretch=True,
+                keep_ratio=True,
+            )
+            self.add_widget(self.image)
+        else:
+            self.image = None
+            with self.canvas.before:
+                Color(*fallback_color)
+                self.shape = Ellipse(pos=self.pos, size=self.size)
+            self.bind(pos=self._update_shape, size=self._update_shape)
+
+    def _update_shape(self, *_):
+        if hasattr(self, "shape"):
+            self.shape.pos = self.pos
+            self.shape.size = self.size
+
+
+class BossLaserWarning(Widget):
+    def __init__(self, x_left, x_right, top_y, **kwargs):
+        super().__init__(**kwargs)
+        self.pos = (0, 0)
+        self.size_hint = (1, 1)
+        self.x_left = x_left
+        self.x_right = x_right
+        self.top_y = top_y
+        self.warning_left = 0.55
+        self.active_left = 0.75
+        self.hit = False
+        self.finished = False
+
+        with self.canvas:
+            Color(1, 0.35, 0.05, 0.55)
+            self.warning_left_line = Line(
+                points=[x_left, top_y, x_left, 0],
+                width=dp(3),
+            )
+            self.warning_right_line = Line(
+                points=[x_right, top_y, x_right, 0],
+                width=dp(3),
+            )
+
+            Color(1, 0.05, 0.02, 0.90)
+            self.glow_left = Line(
+                points=[x_left, top_y, x_left, 0],
+                width=dp(10),
+            )
+            self.glow_right = Line(
+                points=[x_right, top_y, x_right, 0],
+                width=dp(10),
+            )
+
+            Color(1, 0.75, 0.35, 1)
+            self.core_left = Line(
+                points=[x_left, top_y, x_left, 0],
+                width=dp(3),
+            )
+            self.core_right = Line(
+                points=[x_right, top_y, x_right, 0],
+                width=dp(3),
+            )
+
+    @staticmethod
+    def distance_to_segment(px, py, x1, y1, x2, y2):
+        dx = x2 - x1
+        dy = y2 - y1
+        if dx == 0 and dy == 0:
+            return math.hypot(px - x1, py - y1)
+        t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)
+        t = max(0, min(1, t))
+        nearest_x = x1 + t * dx
+        nearest_y = y1 + t * dy
+        return math.hypot(px - nearest_x, py - nearest_y)
+
+
+BOSS_LEVELS = [
+    {
+        "name": "67 Котость",
+        "image": "boss1_cat.png",
+        "hp": 500,
+        "damage": 1,
+        "theme": "Красный зал",
+        "bg": (0.24, 0.08, 0.10, 1),
+        "accent": (1.0, 0.35, 0.25, 1),
+    },
+    {
+        "name": "Разрушитель галактик",
+        "image": "boss2_cat.png",
+        "hp": 1500,
+        "damage": 2,
+        "theme": "Звёздный зал",
+        "bg": (0.08, 0.06, 0.25, 1),
+        "accent": (0.58, 0.42, 1.0, 1),
+    },
+    {
+        "name": "Радиоактивная Котость",
+        "image": "boss3_cat.png",
+        "hp": 4000,
+        "damage": 3,
+        "theme": "Изумрудный зал",
+        "bg": (0.05, 0.20, 0.12, 1),
+        "accent": (0.25, 1.0, 0.48, 1),
+    },
+    {
+        "name": "Хардкор",
+        "image": "boss4_cat.png",
+        "hp": 6500,
+        "damage": 4,
+        "theme": "Фиолетовый зал",
+        "bg": (0.16, 0.06, 0.22, 1),
+        "accent": (0.88, 0.42, 1.0, 1),
+    },
+    {
+        "name": "Древняя Котость",
+        "image": "boss5_cat.png",
+        "hp": 8000,
+        "damage": 5,
+        "theme": "Золотой зал",
+        "bg": (0.24, 0.17, 0.08, 1),
+        "accent": (1.0, 0.72, 0.26, 1),
+    },
+    {
+        "name": "Король котов",
+        "image": "king_cat.png",
+        "hp": 10000,
+        "damage": 15,
+        "theme": "Тронный зал",
+        "bg": (0.26, 0.18, 0.05, 1),
+        "accent": (1.0, 0.84, 0.28, 1),
+    },
+]
+
+
+def draw_palace_background(widget, bg, accent):
+    with widget.canvas.before:
+        Color(*bg)
+        widget.bg_rect = Rectangle(pos=widget.pos, size=widget.size)
+        Color(accent[0], accent[1], accent[2], 0.20)
+        widget.decor_left = Rectangle(
+            pos=(widget.x + dp(12), widget.y),
+            size=(dp(14), widget.height),
+        )
+        widget.decor_right = Rectangle(
+            pos=(widget.right - dp(26), widget.y),
+            size=(dp(14), widget.height),
+        )
+        Color(1, 0.86, 0.45, 0.28)
+        widget.decor_top = Line(
+            points=[
+                widget.x + dp(10),
+                widget.top - dp(12),
+                widget.right - dp(10),
+                widget.top - dp(12),
+            ],
+            width=dp(2),
+        )
+        widget.decor_bottom = Line(
+            points=[
+                widget.x + dp(10),
+                widget.y + dp(12),
+                widget.right - dp(10),
+                widget.y + dp(12),
+            ],
+            width=dp(2),
+        )
+
+    def update(*_):
+        widget.bg_rect.pos = widget.pos
+        widget.bg_rect.size = widget.size
+        widget.decor_left.pos = (widget.x + dp(12), widget.y)
+        widget.decor_left.size = (dp(14), widget.height)
+        widget.decor_right.pos = (widget.right - dp(26), widget.y)
+        widget.decor_right.size = (dp(14), widget.height)
+        widget.decor_top.points = [
+            widget.x + dp(10),
+            widget.top - dp(12),
+            widget.right - dp(10),
+            widget.top - dp(12),
+        ]
+        widget.decor_bottom.points = [
+            widget.x + dp(10),
+            widget.y + dp(12),
+            widget.right - dp(10),
+            widget.y + dp(12),
+        ]
+
+    widget.bind(pos=update, size=update)
+    update()
+
+
+class PalaceTransition(Widget):
+    def __init__(self, on_finished, **kwargs):
+        super().__init__(**kwargs)
+        self.on_finished = on_finished
+        self.opacity = 0
+        with self.canvas:
+            self.tint = Color(0, 0, 0, 1)
+            self.rect = Rectangle(pos=self.pos, size=self.size)
+        self.bind(pos=self._sync, size=self._sync)
+
+    def _sync(self, *_):
+        self.rect.pos = self.pos
+        self.rect.size = self.size
+
+    def start(self):
+        Animation.cancel_all(self)
+        Animation(opacity=1, duration=0.38).start(self)
+        Clock.schedule_once(self.make_white, 0.38)
+        Clock.schedule_once(self.open_palace, 0.52)
+        Clock.schedule_once(self.fade_out, 0.62)
+
+    def make_white(self, _dt):
+        self.tint.rgba = (1, 1, 1, 1)
+
+    def open_palace(self, _dt):
+        if self.on_finished:
+            self.on_finished()
+
+    def fade_out(self, _dt):
+        Animation(opacity=0, duration=0.48).start(self)
+
+
+class PalaceScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+        draw_palace_background(
+            self,
+            (0.16, 0.11, 0.20, 1),
+            (1.0, 0.82, 0.30, 1),
+        )
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(18), dp(14), dp(18), dp(95)],
+            spacing=dp(8),
+        )
+        layout.add_widget(
+            Label(
+                text="[b]КОРОЛЕВСКИЙ ДВОРЕЦ[/b]",
+                markup=True,
+                font_size=sp(25),
+                size_hint_y=None,
+                height=dp(44),
+                color=(1.0, 0.88, 0.48, 1),
+            )
+        )
+        layout.add_widget(
+            Label(
+                text="Выбери зал и пройди босса",
+                font_size=sp(14),
+                size_hint_y=None,
+                height=dp(28),
+                color=(1.0, 0.94, 0.75, 1),
+            )
+        )
+        self.progress_label = Label(
+            text="Уровни пройдены: 0/6",
+            size_hint_y=None,
+            height=dp(28),
+            color=(1, 0.88, 0.50, 1),
+        )
+        layout.add_widget(self.progress_label)
+
+        scroll = ScrollView(size_hint=(1, 1))
+        levels = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(9),
+            padding=[dp(2), dp(4), dp(2), dp(8)],
+        )
+        levels.bind(minimum_height=levels.setter("height"))
+
+        self.level_buttons = []
+        for index, level in enumerate(BOSS_LEVELS):
+            button = Button(
+                text="",
+                font_size=sp(15),
+                size_hint_y=None,
+                height=dp(82),
+                background_normal="",
+                background_color=level["bg"],
+                color=(1, 0.94, 0.78, 1),
+                halign="left",
+                valign="middle",
+            )
+            button.bind(
+                on_release=lambda b, i=index: app_root.start_boss(i)
+            )
+            self.level_buttons.append(button)
+            levels.add_widget(button)
+
+        scroll.add_widget(levels)
+        layout.add_widget(scroll)
+        self.add_widget(layout)
+
+    def refresh(self):
+        completed = getattr(self.app_root, "completed_bosses", 0)
+        self.progress_label.text = (
+            "Уровни пройдены: "
+            + str(completed)
+            + "/6"
+        )
+
+        for index, (button, level) in enumerate(
+            zip(self.level_buttons, BOSS_LEVELS)
+        ):
+            unlocked = index <= completed
+            if unlocked:
+                state = "ПРОЙДЕН" if index < completed else "ДОСТУПЕН"
+                button.text = (
+                    "УРОВЕНЬ "
+                    + str(index + 1)
+                    + "  •  "
+                    + level["theme"]
+                    + NL
+                    + level["name"]
+                    + "  —  "
+                    + state
+                )
+                button.disabled = False
+                button.opacity = 1
+            else:
+                button.text = (
+                    "УРОВЕНЬ "
+                    + str(index + 1)
+                    + "  •  "
+                    + level["theme"]
+                    + NL
+                    + level["name"]
+                    + "  —  ЗАКРЫТО"
+                )
+                button.disabled = True
+                button.opacity = 0.55
+
+
+class BossFightScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+        self.level = 0
+        self.is_fighting = False
+        self.player_hp = 5
+        self.boss_hp = 100
+        self.max_hp = 100
+        self.phase = 1
+        self.tired = False
+        self.tired_event = None
+        self.projectiles = []
+        self.lasers = []
+        self.keys = set()
+        self.pressed_keys = {}
+        self.active_blast = None
+        self.events = []
+        self.boss_time = 0
+        self.boss_widget = None
+        self.player_widget = None
+        self.move_event = None
+        self.arena = None
+        Window.bind(on_key_down=self._key_down, on_key_up=self._key_up)
+
+    def start(self, level):
+        self.stop()
+        self.level = level
+        self.is_fighting = True
+        self.player_hp = 5
+        self.phase = 1
+        self.tired = False
+        self.boss_time = 0
+        self.active_blast = None
+        self.projectiles = []
+        self.lasers = []
+        self.keys.clear()
+        self.pressed_keys.clear()
+
+        level_data = BOSS_LEVELS[level]
+
+        if self.arena is not None:
+            self.remove_widget(self.arena)
+
+        self.arena = FloatLayout()
+        draw_palace_background(
+            self.arena,
+            level_data["bg"],
+            level_data["accent"],
+        )
+        self.add_widget(self.arena)
+
+        self.max_hp = level_data["hp"]
+        self.boss_hp = self.max_hp
+
+        self.boss_widget = BossVisual(
+            level_data["image"],
+            level_data["accent"],
+        )
+        self.arena.add_widget(self.boss_widget)
+
+        self.player_widget = Widget(
+            size_hint=(None, None),
+            size=(dp(54), dp(54)),
+        )
+        with self.player_widget.canvas:
+            Color(0.45, 0.85, 1.0, 1)
+            self.player_shape = Ellipse(
+                pos=self.player_widget.pos,
+                size=self.player_widget.size,
+            )
+        self.player_widget.bind(
+            pos=self._sync_player_shape,
+            size=self._sync_player_shape,
+        )
+        self.arena.add_widget(self.player_widget)
+
+        hud = BoxLayout(
+            orientation="horizontal",
+            size_hint=(1, None),
+            height=dp(48),
+            pos_hint={"top": 1},
+            padding=dp(8),
+        )
+        self.boss_hp_label = Label(
+            text="",
+            bold=True,
+            color=(1, 0.90, 0.60, 1),
+        )
+        self.player_hp_label = Label(
+            text="",
+            bold=True,
+            color=(0.60, 1, 0.72, 1),
+        )
+        hud.add_widget(self.boss_hp_label)
+        hud.add_widget(self.player_hp_label)
+        self.arena.add_widget(hud)
+
+        self.boss_name_label = Label(
+            text=level_data["name"],
+            font_size=sp(18),
+            bold=True,
+            size_hint=(1, None),
+            height=dp(34),
+            pos_hint={"top": 0.92},
+            color=(1, 0.89, 0.54, 1),
+        )
+        self.arena.add_widget(self.boss_name_label)
+
+        self.attack_button = Button(
+            text="АТАКОВАТЬ",
+            size_hint=(0.48, None),
+            height=dp(52),
+            pos_hint={"x": 0.02, "y": 0.02},
+            background_normal="",
+            background_color=(0.55, 0.24, 0.18, 1),
+            bold=True,
+        )
+        self.attack_button.bind(on_release=self.attack_boss)
+        self.arena.add_widget(self.attack_button)
+
+        self.exit_button = Button(
+            text="ВЫЙТИ",
+            size_hint=(0.24, None),
+            height=dp(52),
+            pos_hint={"right": 0.98, "y": 0.02},
+            background_normal="",
+            background_color=(0.27, 0.28, 0.38, 1),
+        )
+        self.exit_button.bind(on_release=self.exit_to_palace)
+        self.arena.add_widget(self.exit_button)
+
+        self.events = [
+            Clock.schedule_interval(self.update, 1 / 60),
+            Clock.schedule_interval(self.move_boss, 1 / 60),
+            Clock.schedule_interval(self.boss_attack, 2.2),
+        ]
+
+        if level == 0:
+            self.events.append(
+                Clock.schedule_interval(self.fire_laser, 3.2)
+            )
+        if level == 5:
+            self.events.append(
+                Clock.schedule_interval(self.king_tired_timer, 12)
+            )
+
+        self.refresh_hud()
+        Clock.schedule_once(self.place_objects, 0.1)
+
+    def _sync_player_shape(self, *_):
+        self.player_shape.pos = self.player_widget.pos
+        self.player_shape.size = self.player_widget.size
+
+    def place_objects(self, _dt):
+        if not self.is_fighting:
+            return
+        self.player_widget.pos = (
+            self.arena.width / 2 - self.player_widget.width / 2,
+            dp(52),
+        )
+        self.boss_widget.pos = (
+            self.arena.width / 2 - self.boss_widget.width / 2,
+            self.arena.height - dp(205),
+        )
+        self._sync_player_shape()
+
+    def move_boss(self, dt):
+        if not self.is_fighting or self.boss_widget is None:
+            return
+
+        self.boss_time += dt
+        margin = self.arena.width * 0.22
+        travel = max(
+            0,
+            self.arena.width - self.boss_widget.width - margin * 2,
+        )
+        wave = (math.sin(self.boss_time * 0.55) + 1) / 2
+        self.boss_widget.x = margin + travel * wave
+        self.boss_widget.y = (
+            self.arena.height
+            - dp(205)
+            + math.sin(self.boss_time * 0.70) * dp(4)
+        )
+
+    def _key_down(self, window, key, scancode, codepoint, modifiers):
+        if not self.is_fighting:
+            return False
+        if not self.manager or self.manager.current != "boss_fight":
+            return False
+
+        table = {
+            "w": "up", "ц": "up",
+            "s": "down", "ы": "down",
+            "a": "left", "ф": "left",
+            "d": "right", "в": "right",
+        }
+        codes = {
+            119: "up", 87: "up", 273: "up",
+            115: "down", 83: "down", 274: "down",
+            97: "left", 65: "left", 276: "left",
+            100: "right", 68: "right", 275: "right",
+        }
+        action = table.get((codepoint or "").lower()) or codes.get(key)
+        if action:
+            self.pressed_keys[key] = action
+            self.keys.add(action)
+            return True
+        return False
+
+    def _key_up(self, window, key, scancode):
+        action = self.pressed_keys.pop(key, None)
+        if action:
+            self.keys.discard(action)
+            self.keys.update(self.pressed_keys.values())
+            return True
+        return False
+
+    def move_player(self, dt):
+        if not self.is_fighting:
+            return
+        speed = 340 * dt
+        x, y = self.player_widget.pos
+
+        if "left" in self.keys:
+            x -= speed
+        if "right" in self.keys:
+            x += speed
+        if "up" in self.keys:
+            y += speed
+        if "down" in self.keys:
+            y -= speed
+
+        x = max(0, min(x, self.arena.width - self.player_widget.width))
+        y = max(
+            dp(35),
+            min(
+                y,
+                self.arena.height - self.player_widget.height - dp(10),
+            ),
+        )
+        self.player_widget.pos = (x, y)
+
+    def refresh_hud(self):
+        if not hasattr(self, "boss_hp_label"):
+            return
+        self.boss_hp_label.text = (
+            BOSS_LEVELS[self.level]["name"]
+            + ": "
+            + str(max(0, int(self.boss_hp)))
+            + "/"
+            + str(self.max_hp)
+        )
+        self.player_hp_label.text = (
+            "ЖИЗНИ: "
+            + str(self.player_hp)
+            + "/5"
+        )
+
+    def add_projectile(
+        self,
+        kind,
+        x,
+        y,
+        target=None,
+        speed=250,
+        damage=1,
+        size=dp(42),
+    ):
+        projectile = PalaceBossProjectile(
+            kind,
+            damage=damage,
+            size=size,
+        )
+        projectile.pos = (x, y)
+        if target:
+            projectile.aim_at(
+                target[0],
+                target[1],
+                speed,
+            )
+        self.arena.add_widget(projectile)
+        self.projectiles.append(projectile)
+        return projectile
+
+    def boss_attack(self, dt):
+        if not self.is_fighting:
+            return
+
+        level = self.level
+        if level == 0:
+            return
+        if level in (2, 3):
+            self.radioactive_attack()
+        elif level == 5:
+            self.king_attack()
+        else:
+            self.normal_attack()
+
+    def normal_attack(self):
+        origin_x = self.boss_widget.center_x
+        origin_y = self.boss_widget.y - dp(10)
+        target = (
+            self.player_widget.center_x,
+            self.player_widget.center_y,
+        )
+
+        if self.level == 1:
+            kind = random.choice(("earth", "moon", "asteroid"))
+            if kind == "asteroid":
+                for offset in (-dp(55), 0, dp(55)):
+                    self.add_projectile(
+                        kind,
+                        origin_x + offset,
+                        origin_y,
+                        target,
+                        speed=245,
+                    )
+            else:
+                self.add_projectile(
+                    kind,
+                    origin_x,
+                    origin_y,
+                    target,
+                )
+        elif self.level == 4:
+            kind = random.choice(("artifact", "spear", "rock"))
+            count = 4 if kind == "rock" else 1
+            for _ in range(count):
+                self.add_projectile(
+                    kind,
+                    origin_x + random.uniform(-dp(35), dp(35)),
+                    origin_y,
+                    (
+                        target[0] + random.uniform(-dp(65), dp(65)),
+                        target[1],
+                    ),
+                    speed=245,
+                )
+
+    def fire_laser(self, dt):
+        if (
+            not self.is_fighting
+            or self.level != 0
+            or self.lasers
+        ):
+            return
+
+        eye_offset = self.boss_widget.width * 0.16
+        eye_y = self.boss_widget.y + self.boss_widget.height * 0.58
+        volley = BossLaserWarning(
+            self.boss_widget.center_x - eye_offset,
+            self.boss_widget.center_x + eye_offset,
+            eye_y,
+        )
+        self.arena.add_widget(volley)
+        self.lasers.append(volley)
+
+    def update_lasers(self, dt):
+        for volley in self.lasers[:]:
+            if volley.finished or volley.parent is not self.arena:
+                if volley in self.lasers:
+                    self.lasers.remove(volley)
+                continue
+
+            if self.boss_widget:
+                eye_offset = self.boss_widget.width * 0.16
+                volley.x_left = self.boss_widget.center_x - eye_offset
+                volley.x_right = self.boss_widget.center_x + eye_offset
+                volley.top_y = (
+                    self.boss_widget.y
+                    + self.boss_widget.height * 0.58
+                )
+
+            if volley.warning_left > 0:
+                volley.warning_left -= dt
+                continue
+
+            volley.active_left -= dt
+
+            player_x = self.player_widget.center_x
+            player_y = self.player_widget.center_y
+            hit_radius = dp(10)
+
+            left_hit = BossLaserWarning.distance_to_segment(
+                player_x,
+                player_y,
+                volley.x_left,
+                volley.top_y,
+                volley.x_left,
+                0,
+            ) <= hit_radius
+            right_hit = BossLaserWarning.distance_to_segment(
+                player_x,
+                player_y,
+                volley.x_right,
+                volley.top_y,
+                volley.x_right,
+                0,
+            ) <= hit_radius
+
+            if (left_hit or right_hit) and not volley.hit:
+                volley.hit = True
+                self.take_damage(1)
+
+            if volley.active_left <= 0:
+                volley.finished = True
+                if volley.parent is self.arena:
+                    self.arena.remove_widget(volley)
+                if volley in self.lasers:
+                    self.lasers.remove(volley)
+
+    def radioactive_attack(self):
+        attack = random.choice(("rain", "crystal", "blast"))
+        origin_x = self.boss_widget.center_x
+        origin_y = self.boss_widget.y - dp(10)
+
+        if attack == "rain":
+            count = 5
+            for index in range(count):
+                projectile = self.add_projectile(
+                    "rad_rain",
+                    self.arena.width * (index + 1) / (count + 1),
+                    self.arena.height - dp(40),
+                    size=dp(27),
+                )
+                projectile.vel_y = -175
+        elif attack == "crystal":
+            crystal = self.add_projectile(
+                "rad_crystal",
+                origin_x,
+                origin_y,
+                (
+                    self.player_widget.center_x,
+                    self.player_widget.center_y,
+                ),
+                speed=205,
+            )
+            Clock.schedule_once(
+                lambda _dt: self.split_crystal(crystal),
+                1.15,
+            )
+        else:
+            self.launch_blast(origin_x, origin_y)
+
+    def split_crystal(self, crystal):
+        if (
+            not self.is_fighting
+            or crystal not in self.projectiles
+            or crystal.parent is not self.arena
+        ):
+            return
+        center_x, center_y = crystal.center
+        self.remove_projectile(crystal)
+
+        for index in range(5):
+            angle = 2 * math.pi * index / 5
+            shard = self.add_projectile(
+                "rad_crystal",
+                center_x,
+                center_y,
+                size=dp(24),
+            )
+            shard.vel_x = math.cos(angle) * 215
+            shard.vel_y = math.sin(angle) * 215
+
+    def launch_blast(self, x, y):
+        if self.active_blast and self.active_blast in self.projectiles:
+            return
+
+        blast = self.add_projectile(
+            "rad_blast",
+            x - dp(100),
+            y - dp(120),
+            size=dp(205),
+            damage=5,
+        )
+        blast.homing = True
+        blast.homing_speed = 115
+        blast.hits_left = 10
+        blast.hitbox_scale = 0.24
+        self.active_blast = blast
+        self.attack_button.text = "ОСТАНОВИТЬ ВЗРЫВ: 10"
+
+    def hit_active_blast(self):
+        blast = self.active_blast
+        if blast is None or blast not in self.projectiles:
+            return False
+        blast.hits_left -= 1
+        if blast.hits_left <= 0:
+            self.remove_projectile(blast)
+        else:
+            self.attack_button.text = (
+                "ОСТАНОВИТЬ ВЗРЫВ: "
+                + str(blast.hits_left)
+            )
+        return True
+
+    def king_attack(self):
+        origin_x = self.boss_widget.center_x
+        origin_y = self.boss_widget.y - dp(10)
+        target = (
+            self.player_widget.center_x,
+            self.player_widget.center_y,
+        )
+
+        if self.phase == 1:
+            self.add_projectile(
+                "fish",
+                origin_x,
+                origin_y,
+                target,
+                speed=230,
+                size=dp(48),
+            )
+        else:
+            for offset in (-dp(45), 0, dp(45)):
+                self.add_projectile(
+                    "gold",
+                    origin_x + offset,
+                    origin_y,
+                    target,
+                    speed=250,
+                )
+
+    def king_tired_timer(self, dt):
+        if (
+            not self.is_fighting
+            or self.level != 5
+            or self.tired
+        ):
+            return
+        self.tired = True
+        self.refresh_attack_button()
+        if self.tired_event:
+            self.tired_event.cancel()
+        self.tired_event = Clock.schedule_once(
+            self.end_king_tired,
+            4,
+        )
+
+    def end_king_tired(self, dt):
+        self.tired = False
+        self.tired_event = None
+        self.refresh_attack_button()
+
+    def refresh_attack_button(self):
+        if self.active_blast and self.active_blast in self.projectiles:
+            self.attack_button.text = (
+                "ОСТАНОВИТЬ ВЗРЫВ: "
+                + str(self.active_blast.hits_left)
+            )
+        elif self.level == 5 and self.tired:
+            self.attack_button.text = "АТАКОВАТЬ — УРОН x5"
+        else:
+            self.attack_button.text = "АТАКОВАТЬ"
+
+    def attack_boss(self, instance):
+        if self.hit_active_blast():
+            return
+        if not self.is_fighting:
+            return
+
+        damage = 5 if self.level == 5 and self.tired else 1
+        self.boss_hp -= damage
+        self.refresh_hud()
+
+        if (
+            self.level == 5
+            and self.phase == 1
+            and self.boss_hp <= self.max_hp // 2
+        ):
+            self.phase = 2
+            phase2 = asset_path("king_cat_phase2.png")
+            if self.boss_widget.image and os.path.isfile(phase2):
+                self.boss_widget.image.source = phase2
+
+        if self.boss_hp <= 0:
+            self.win_boss()
+
+    def update(self, dt):
+        if not self.is_fighting:
+            return
+
+        self.move_player(dt)
+        self.update_lasers(dt)
+
+        for projectile in self.projectiles[:]:
+            if (
+                projectile not in self.projectiles
+                or projectile.parent is not self.arena
+            ):
+                continue
+
+            if projectile.homing:
+                dx = self.player_widget.center_x - projectile.center_x
+                dy = self.player_widget.center_y - projectile.center_y
+                distance = max(1, math.hypot(dx, dy))
+                projectile.vel_x = (
+                    dx / distance * projectile.homing_speed
+                )
+                projectile.vel_y = (
+                    dy / distance * projectile.homing_speed
+                )
+            elif projectile.gravity:
+                projectile.vel_y -= 360 * dt
+
+            projectile.x += projectile.vel_x * dt
+            projectile.y += projectile.vel_y * dt
+
+            if self.projectile_hits_player(projectile):
+                self.take_damage(projectile.damage)
+                self.remove_projectile(projectile)
+                continue
+
+            if projectile.homing:
+                continue
+
+            if (
+                projectile.top < -dp(60)
+                or projectile.y > self.arena.height + dp(60)
+                or projectile.right < -dp(60)
+                or projectile.x > self.arena.width + dp(60)
+            ):
+                self.remove_projectile(projectile)
+
+        self.refresh_hud()
+
+    def projectile_hits_player(self, projectile):
+        player_radius = (
+            min(
+                self.player_widget.width,
+                self.player_widget.height,
+            )
+            * 0.24
+        )
+        projectile_radius = (
+            min(projectile.width, projectile.height)
+            * projectile.hitbox_scale
+        )
+        dx = (
+            self.player_widget.center_x
+            - projectile.center_x
+        )
+        dy = (
+            self.player_widget.center_y
+            - projectile.center_y
+        )
+        return math.hypot(dx, dy) <= (
+            player_radius + projectile_radius
+        )
+
+    def remove_projectile(self, projectile):
+        if projectile in self.projectiles:
+            self.projectiles.remove(projectile)
+        if projectile is self.active_blast:
+            self.active_blast = None
+            self.refresh_attack_button()
+        if projectile.parent is self.arena:
+            self.arena.remove_widget(projectile)
+
+    def take_damage(self, damage):
+        if not self.is_fighting:
+            return
+        self.player_hp -= damage
+        self.refresh_hud()
+        if self.player_hp <= 0:
+            self.is_fighting = False
+            self.stop()
+            self.app_root.show_toast(
+                "Поражение! Попробуй ещё раз"
+            )
+            Clock.schedule_once(
+                lambda dt: self.app_root.return_to_palace(),
+                1.2,
+            )
+
+    def win_boss(self):
+        if not self.is_fighting:
+            return
+        self.is_fighting = False
+        self.stop()
+        self.app_root.complete_boss(self.level)
+        self.boss_name_label.text = "ПОБЕДА!"
+        Clock.schedule_once(
+            lambda dt: self.app_root.return_to_palace(),
+            1.2,
+        )
+
+    def stop(self):
+        self.is_fighting = False
+        for event in self.events:
+            try:
+                event.cancel()
+            except Exception:
+                pass
+        self.events.clear()
+
+        if getattr(self, "tired_event", None):
+            self.tired_event.cancel()
+            self.tired_event = None
+
+        for projectile in self.projectiles[:]:
+            self.remove_projectile(projectile)
+        self.projectiles.clear()
+
+        for volley in self.lasers[:]:
+            if volley.parent is self.arena:
+                self.arena.remove_widget(volley)
+        self.lasers.clear()
+
+        self.keys.clear()
+        self.pressed_keys.clear()
+        self.active_blast = None
+
+    def exit_to_palace(self, instance):
+        self.stop()
+        self.app_root.sm.current = "palace"
+        self.app_root.palace_screen.refresh()
+
+
+class SettingsScreen(Screen):
+    def __init__(self, app_root, **kwargs):
+        super().__init__(**kwargs)
+        self.app_root = app_root
+
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=[dp(10), dp(10), dp(10), dp(85)],
+            spacing=dp(5),
+        )
+        layout.add_widget(
+            Label(
+                text="[b]НАСТРОЙКИ[/b]",
+                markup=True,
+                font_size=sp(22),
+                size_hint_y=None,
+                height=dp(45),
+            )
+        )
+
+        scroll = ScrollView(size_hint=(1, 1))
+        box = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(8),
+            padding=dp(5),
+        )
+        box.bind(minimum_height=box.setter("height"))
+
+        self.toggle_music = Button(
+            text="",
+            size_hint_y=None,
+            height=dp(55),
+            background_normal="",
+        )
+        self.toggle_sounds = Button(
+            text="",
+            size_hint_y=None,
+            height=dp(55),
+            background_normal="",
+        )
+        self.toggle_toasts = Button(
+            text="",
+            size_hint_y=None,
+            height=dp(55),
+            background_normal="",
+        )
+        self.toggle_cps = Button(
+            text="",
+            size_hint_y=None,
+            height=dp(55),
+            background_normal="",
+        )
+
+        self.toggle_music.bind(
+            on_release=lambda b: app_root.toggle_setting("music")
+        )
+        self.toggle_sounds.bind(
+            on_release=lambda b: app_root.toggle_setting("sounds")
+        )
+        self.toggle_toasts.bind(
+            on_release=lambda b: app_root.toggle_setting("toasts")
+        )
+        self.toggle_cps.bind(
+            on_release=lambda b: app_root.toggle_setting("show_cps")
+        )
+
+        box.add_widget(self.toggle_music)
+        box.add_widget(self.toggle_sounds)
+        box.add_widget(self.toggle_toasts)
+        box.add_widget(self.toggle_cps)
+
+        reset_button = Button(
+            text="СБРОСИТЬ ПРОГРЕСС",
+            size_hint_y=None,
+            height=dp(55),
+            background_normal="",
+            background_color=(0.70, 0.20, 0.20, 1),
+        )
+        reset_button.bind(on_release=lambda b: app_root.confirm_reset())
+        box.add_widget(reset_button)
+
+        scroll.add_widget(box)
+        layout.add_widget(scroll)
+        self.add_widget(layout)
+
+    def refresh(self):
+        root = self.app_root
+        settings = root.settings
+
+        self.toggle_music.text = (
+            "МУЗЫКА: " + ("ВКЛ" if settings["music"] else "ВЫКЛ")
+        )
+        self.toggle_sounds.text = (
+            "ЗВУКИ: " + ("ВКЛ" if settings["sounds"] else "ВЫКЛ")
+        )
+        self.toggle_toasts.text = (
+            "ТОСТЫ: " + ("ВКЛ" if settings["toasts"] else "ВЫКЛ")
+        )
+        self.toggle_cps.text = (
+            "ПОКАЗ CPS: " + ("ВКЛ" if settings["show_cps"] else "ВЫКЛ")
+        )
+
+
+class CatClickerApp(App):
+    def build(self):
+        Window.clearcolor = (0.15, 0.18, 0.28, 1)
+
+        self.store = JsonStore("cat_clicker_save.json")
+        self.settings_store = JsonStore("cat_clicker_settings.json")
+
+        self.score = 0
+        self.click_power = 1
+        self.cps = 0
+        self.x10_multiplier = 1
+        self.x15_multiplier = 1
+        self.current_skin = "mini"
+        self.completed_bosses = 0
+        self.achievements = {}
+        self.bonus_label_text = ""
+        self.daily_label_text = ""
+        self.quest_label_text = ""
+        self.daily_received_today = False
+        self.daily_streak = 0
+        self.palace_bought = False
+        self.stats = {
+            "clicks": 0,
+            "upgrades_bought": 0,
+            "golden_clicks": 0,
+            "quests_completed": 0,
+            "won": False,
+        }
+        self.settings = dict(SETTINGS_DEFAULTS)
+        if self.settings_store.exists("settings"):
+            self.settings.update(
+                self.settings_store.get("settings")
+            )
+
+        self.upgrades = [
+            {"name": "Рыбка", "desc": "+1 к клику", "base": 15, "type": "click", "amount": 1, "count": 0},
+            {"name": "Молоко", "desc": "+1 клик/сек", "base": 40, "type": "cps", "amount": 1, "count": 0},
+            {"name": "Мышка", "desc": "+5 к клику", "base": 150, "type": "click", "amount": 5, "count": 0},
+            {"name": "Клубок", "desc": "+5 клик/сек", "base": 400, "type": "cps", "amount": 5, "count": 0},
+            {"name": "Кошачий дом", "desc": "+25 клик/сек", "base": 1500, "type": "cps", "amount": 25, "count": 0},
+            {"name": "Корона", "desc": "+50 к клику", "base": 5000, "type": "click", "amount": 50, "count": 0},
+            {"name": "Золотая рыбка", "desc": "+100 к клику", "base": 15000, "type": "click", "amount": 100, "count": 0},
+            {"name": "Рыбный завод", "desc": "+100 клик/сек", "base": 50000, "type": "cps", "amount": 100, "count": 0},
+            {"name": "Кошачий дворец", "desc": "+500 клик/сек", "base": 1000000, "type": "cps", "amount": 500, "count": 0, "palace": True},
+        ]
+
+        self.load_game()
+
+        self.root_layout = FloatLayout()
+        self.sm = ScreenManager()
+        self.root_layout.add_widget(self.sm)
+
+        self.splash_screen = SplashScreen(
+            name="splash",
+            app_root=self,
+        )
+        self.game_screen = GameScreen(self, name="game")
+        self.shop_screen = ShopScreen(self, name="shop")
+        self.skins_screen = SkinsScreen(self, name="skins")
+        self.ach_screen = AchievementsScreen(self, name="ach")
+        self.mail_screen = MailScreen(self, name="mail")
+        self.palace_screen = PalaceScreen(self, name="palace")
+        self.settings_screen = SettingsScreen(self, name="settings")
+        self.boss_fight_screen = BossFightScreen(
+            self,
+            name="boss_fight",
+        )
+
+        self.sm.add_widget(self.splash_screen)
+        self.sm.add_widget(self.game_screen)
+        self.sm.add_widget(self.shop_screen)
+        self.sm.add_widget(self.skins_screen)
+        self.sm.add_widget(self.ach_screen)
+        self.sm.add_widget(self.mail_screen)
+        self.sm.add_widget(self.palace_screen)
+        self.sm.add_widget(self.settings_screen)
+        self.sm.add_widget(self.boss_fight_screen)
+        self.sm.current = "splash"
+
+        self.nav_scroll = ScrollView(
+            size_hint=(1, None),
+            height=dp(75),
+            pos_hint={"x": 0, "y": 0},
+            do_scroll_y=False,
+            do_scroll_x=True,
+            bar_width=0,
+        )
+        self.nav_box = BoxLayout(
+            orientation="horizontal",
+            size_hint=(None, 1),
+            spacing=dp(2),
+        )
+        self.nav_box.bind(
+            minimum_width=self.nav_box.setter("width")
+        )
+        self.nav_scroll.add_widget(self.nav_box)
+
+        self.nav_buttons = {}
+        tabs = [
+            ("game", "ИГРА"),
+            ("shop", "МАГАЗИН"),
+            ("skins", "СКИНЫ"),
+            ("ach", "АЧИВКИ"),
+            ("mail", "ПОЧТА"),
+            ("palace", "ДВОРЕЦ"),
+            ("settings", "НАСТРОЙКИ"),
+        ]
+        for screen_name, text in tabs:
+            button = Button(
+                text=text,
+                font_size=sp(15),
+                bold=True,
+                size_hint=(None, 1),
+                width=dp(115),
+                background_normal="",
+                background_color=(0.3, 0.3, 0.5, 1),
+            )
+            button.bind(
+                on_release=lambda b, name=screen_name: self.switch_tab(name)
+            )
+            self.nav_buttons[screen_name] = button
+            self.nav_box.add_widget(button)
+
+        self.nav_scroll.opacity = 0
+        self.root_layout.add_widget(self.nav_scroll)
+
+        self.toast = Toast()
+        self.root_layout.add_widget(self.toast)
+
+        self.music = None
+        self.purr_sound = None
+        self.load_audio()
+
+        self.golden_cat = GoldenCat(
+            on_click_callback=self.on_golden_click,
+            size_hint=(None, None),
+        )
+        self.root_layout.add_widget(self.golden_cat)
+
+        Clock.schedule_once(self.show_navigation, 5.5)
+        Clock.schedule_once(self.check_daily_bonus, 6)
+        Clock.schedule_once(self.new_quest, 7)
+        Clock.schedule_once(lambda dt: self.spawn_golden_cat(), 35)
+
+        Clock.schedule_interval(self.tick, 0.1)
+        Clock.schedule_interval(self.anim_tick, 1 / 60)
+        Clock.schedule_interval(self.check_golden_spawn, 10)
+        Clock.schedule_interval(self.update_quest_progress, 1)
+        Clock.schedule_interval(self.check_achievements, 1)
+        Clock.schedule_interval(self.auto_save, 30)
+
+        self.refresh_all()
+        return self.root_layout
+
+    def load_audio(self):
+        if self.settings.get("music", True):
+            for filename in ("music.mp3", "music.ogg", "music.wav"):
+                full = asset_path(filename)
+                if os.path.isfile(full):
+                    self.music = SoundLoader.load(full)
+                    if self.music:
+                        self.music.loop = True
+                        self.music.volume = 0.3
+                        self.music.play()
+                    break
+
+        for filename in ("purr.wav", "purr.ogg", "purr.mp3"):
+            full = asset_path(filename)
+            if os.path.isfile(full):
+                self.purr_sound = SoundLoader.load(full)
+                if self.purr_sound:
+                    break
+
+    def show_navigation(self, dt):
+        self.nav_scroll.opacity = 1
+
+    def switch_tab(self, name):
+        if name == "palace":
+            self.play_palace_transition()
+            return
+        self.sm.current = name
+        self.refresh_all()
+
+    def play_palace_transition(self):
+        if self.sm.current == "boss_fight":
+            return
+
+        if hasattr(self, "_palace_transition") and self._palace_transition.parent:
+            return
+
+        def open_palace():
+            self.sm.current = "palace"
+            self.palace_screen.refresh()
+
+        transition = PalaceTransition(open_palace)
+        transition.size_hint = (1, 1)
+        transition.pos = (0, 0)
+        transition.opacity = 0
+        self.root_layout.add_widget(transition)
+        self._palace_transition = transition
+        transition.start()
+
+        Clock.schedule_once(
+            lambda dt: self._remove_transition(transition),
+            1.5,
+        )
+
+    def _remove_transition(self, transition):
+        if (
+            getattr(transition, "parent", None) is not None
+            and transition.opacity <= 0.02
+        ):
+            self.root_layout.remove_widget(transition)
+
+    def start_boss(self, level):
+        if level > self.completed_bosses:
+            self.show_toast("Сначала пройди предыдущий уровень")
+            return
+        self.boss_fight_screen.start(level)
+        self.sm.current = "boss_fight"
+
+    def complete_boss(self, level):
+        if level == self.completed_bosses:
+            self.completed_bosses = min(6, self.completed_bosses + 1)
+        self.save_game()
+        self.palace_screen.refresh()
+
+    def return_to_palace(self):
+        self.sm.current = "palace"
+        self.palace_screen.refresh()
+
+    def show_toast(self, text, color=(0.20, 0.20, 0.30, 0.95), duration=3):
+        if not self.settings.get("toasts", True):
+            return
+        self.toast.set_color(color)
+        self.toast.text = text
+        Animation.cancel_all(self.toast)
+        Animation(opacity=1, d=0.3).start(self.toast)
+        Clock.schedule_once(
+            lambda dt: Animation(opacity=0, d=0.5).start(self.toast),
+            duration,
+        )
+
+    def refresh_all(self):
+        if self.sm.current == "splash":
+            return
+        self.game_screen.refresh()
+        self.shop_screen.refresh()
+        self.skins_screen.refresh()
+        self.ach_screen.refresh()
+        self.mail_screen.refresh()
+        self.settings_screen.refresh()
+        self.palace_screen.refresh()
+
+    def price_of(self, upgrade):
+        return int(upgrade["base"] * (1.15 ** upgrade["count"]))
+
+    def click_cat(self, *args):
+        boost = self.get_skin_boost() * self.x10_multiplier
+        self.score += self.click_power * boost
+        self.stats["clicks"] += 1
+        self.refresh_all()
+
+    def buy_upgrade(self, upgrade):
+        if upgrade["count"] >= MAX_LEVEL:
+            return
+        price = self.price_of(upgrade)
+        if self.score >= price:
+            self.score -= price
+            upgrade["count"] += 1
+            if upgrade["type"] == "click":
+                self.click_power += upgrade["amount"]
+            else:
+                self.cps += upgrade["amount"]
+            self.stats["upgrades_bought"] += 1
+            if upgrade.get("palace"):
+                self.palace_bought = True
+            self.save_game()
+            self.refresh_all()
+
+    def tick(self, dt):
+        if self.cps > 0:
+            boost = self.get_skin_boost() * self.x10_multiplier
+            self.score += self.cps * boost * dt
+            self.refresh_all()
+
+    def anim_tick(self, dt):
+        if hasattr(self, "cat_btn"):
+            self.cat_btn.update_anim(dt)
+
+    def get_skin_boost(self):
+        for skin in SKINS:
+            if skin["id"] == self.current_skin:
+                if self.is_skin_unlocked(skin):
+                    return skin["boost"]
+        return 1
+
+    def is_skin_unlocked(self, skin):
+        if skin["type"] == "score":
+            return self.score >= skin["need"] or skin["need"] == 0
+        if skin["type"] == "golden":
+            return self.stats["golden_clicks"] >= skin["need"]
+        if skin["type"] == "galaxy":
+            upgrades = sum(upgrade["count"] for upgrade in self.upgrades)
+            return self.score >= 1000000 and upgrades >= 100
+        return False
+
+    def select_skin(self, skin):
+        if self.is_skin_unlocked(skin):
+            self.current_skin = skin["id"]
+            self.cat_btn.update_skin(skin["file"])
+            self.show_toast(
+                "Скин выбран: " + skin["name"],
+                (0, 0.7, 1, 0.95),
+            )
+            self.save_game()
+            self.refresh_all()
+
+    def skin_progress_text(self, skin):
+        if skin["type"] == "score":
+            return str(int(min(self.score, skin["need"]))) + " / " + str(skin["need"])
+        if skin["type"] == "golden":
+            return str(self.stats["golden_clicks"]) + " / " + str(skin["need"])
+        if skin["type"] == "galaxy":
+            upgrades = sum(upgrade["count"] for upgrade in self.upgrades)
+            return "1M + 100 улучшений (" + str(upgrades) + ")"
+        return ""
+
+    def skin_progress_percent(self, skin):
+        if skin["type"] == "score":
+            if skin["need"] == 0:
+                return 100
+            return min(100, self.score / skin["need"] * 100)
+        if skin["type"] == "golden":
+            return min(100, self.stats["golden_clicks"] / skin["need"] * 100)
+        if skin["type"] == "galaxy":
+            upgrades = sum(upgrade["count"] for upgrade in self.upgrades)
+            score_pct = min(100, self.score / 1000000 * 100)
+            upgrade_pct = min(100, upgrades / 100 * 100)
+            return (score_pct + upgrade_pct) / 2
+        return 0
+
+    def make_progress_bar_str(self, pct, width=15):
+        filled = int(pct / 100 * width)
+        filled = max(0, min(width, filled))
+        return "[" + "=" * filled + " " * (width - filled) + "]"
+
+    def toggle_setting(self, key):
+        self.settings[key] = not self.settings.get(key, True)
+        self.settings_store.put("settings", **self.settings)
+        self.settings_screen.refresh()
+        self.game_screen.refresh()
+
+    def spawn_golden_cat(self):
+        if not self.golden_cat.active:
+            self.golden_cat.spawn(self)
+
+    def on_golden_click(self):
+        self.stats["golden_clicks"] += 1
+        self.x10_multiplier = 10
+        self.bonus_label_text = "ЗОЛОТОЙ КОТ! x10 на 10 сек!"
+        self.show_toast(
+            "ЗОЛОТОЙ КОТ! x10 на 10 сек!",
+            (1, 1, 0, 0.95),
+        )
+        Clock.schedule_once(self.remove_x10_bonus, 10)
+        self.refresh_all()
+
+    def remove_x10_bonus(self, dt):
+        self.x10_multiplier = 1
+        self.bonus_label_text = ""
+        self.refresh_all()
+
+    def check_golden_spawn(self, dt):
+        if not self.golden_cat.active and random.random() < 0.05:
+            self.spawn_golden_cat()
+
+    def check_daily_bonus(self, dt):
+        today = datetime.date.today().isoformat()
+        if self.store.exists("daily"):
+            daily = self.store.get("daily")
+            last_date = daily.get("last_date")
+            streak = daily.get("streak", 0)
+        else:
+            last_date = None
+            streak = 0
+        if last_date == today:
+            self.daily_received_today = True
+            self.daily_streak = streak
+        else:
+            self.daily_received_today = False
+            self.daily_streak = streak
+        self.refresh_all()
+
+    def claim_daily_bonus(self):
+        today = datetime.date.today().isoformat()
+        if self.store.exists("daily"):
+            daily = self.store.get("daily")
+            last_date = daily.get("last_date")
+            streak = daily.get("streak", 0)
+        else:
+            last_date = None
+            streak = 0
+        if last_date == today:
+            return
+        yesterday = (
+            datetime.date.today()
+            - datetime.timedelta(days=1)
+        ).isoformat()
+        streak = streak + 1 if last_date == yesterday else 1
+        bonus = min(100 * (2 ** (streak - 1)), 6400)
+        self.score += bonus
+        self.store.put(
+            "daily",
+            last_date=today,
+            streak=streak,
+        )
+        self.daily_received_today = True
+        self.daily_streak = streak
+        self.show_toast(
+            "БОНУС ДНЯ! +" + str(bonus),
+            (1, 0.4, 0.7, 0.95),
+        )
+        self.refresh_all()
+
+    def new_quest(self, dt=None):
+        quests = [
+            {"id": "clicks_50", "text": "Кликни 50 раз", "target": 50, "reward": 500},
+            {"id": "clicks_100", "text": "Кликни 100 раз", "target": 100, "reward": 1500},
+            {"id": "buy_3", "text": "Купи 3 улучшения", "target": 3, "reward": 800},
+            {"id": "reach_10000", "text": "Накопи 10 000", "target": 10000, "reward": 2000},
+        ]
+        self.current_quest = random.choice(quests)
+        self.quest_start_clicks = self.stats["clicks"]
+        self.quest_start_upgrades = self.stats["upgrades_bought"]
+        self.quest_label_text = (
+            "Квест: "
+            + self.current_quest["text"]
+        )
+        self.refresh_all()
+
+    def update_quest_progress(self, dt):
+        if not hasattr(self, "current_quest") or not self.current_quest:
+            return
+        quest = self.current_quest
+        if quest["id"].startswith("clicks_"):
+            progress = (
+                self.stats["clicks"]
+                - self.quest_start_clicks
+            )
+        elif quest["id"].startswith("buy_"):
+            progress = (
+                self.stats["upgrades_bought"]
+                - self.quest_start_upgrades
+            )
+        elif quest["id"].startswith("reach_"):
+            progress = int(self.score)
+        else:
+            progress = 0
+        progress = max(0, progress)
+        self.quest_label_text = (
+            "Квест: "
+            + quest["text"]
+            + " ("
+            + str(progress)
+            + "/"
+            + str(quest["target"])
+            + ")"
+        )
+        self.refresh_all()
+
+        if progress >= quest["target"]:
+            self.score += quest["reward"]
+            self.stats["quests_completed"] += 1
+            self.show_toast(
+                "КВЕСТ ВЫПОЛНЕН! +" + str(quest["reward"]),
+                (0, 1, 0, 0.95),
+            )
+            self.current_quest = None
+            Clock.schedule_once(self.new_quest, 60)
+
+    def ach_progress_percent(self, achievement):
+        kind = achievement["type"]
+        need = achievement["need"]
+
+        if kind == "clicks":
+            return min(100, self.stats["clicks"] / need * 100)
+        if kind == "score":
+            return min(100, self.score / need * 100)
+        if kind == "buy":
+            return min(100, self.stats["upgrades_bought"] / need * 100)
+        if kind == "golden":
+            return min(100, self.stats["golden_clicks"] / need * 100)
+        if kind == "crown":
+            return 100 if self.upgrades[5]["count"] > 0 else 0
+        if kind == "palace":
+            return 100 if self.upgrades[8]["count"] > 0 else 0
+        if kind == "skin_mini":
+            return 100
+        if kind == "skin_big":
+            return 100 if self.is_skin_unlocked(SKINS[1]) else 0
+        if kind == "skin_gray":
+            return 100 if self.is_skin_unlocked(SKINS[2]) else 0
+        if kind == "skin_golden":
+            return 100 if self.is_skin_unlocked(SKINS[3]) else 0
+        if kind == "skin_galaxy":
+            return 100 if self.is_skin_unlocked(SKINS[4]) else 0
+        if kind == "legendary":
+            all_max = all(
+                upgrade["count"] >= MAX_LEVEL
+                for upgrade in self.upgrades[:8]
+            )
+            all_skins = all(
+                self.is_skin_unlocked(skin)
+                for skin in SKINS
+            )
+            palace = self.upgrades[8]["count"] > 0
+            return 100 if all_max and all_skins and palace else 0
+        return 0
+
+    def check_achievements(self, dt):
+        for achievement in ACHIEVEMENTS:
+            if achievement["id"] in self.achievements:
+                continue
+            if self.ach_progress_percent(achievement) >= 100:
+                self.achievements[achievement["id"]] = True
+                if achievement["type"] == "legendary":
+                    self.x15_multiplier = 15
+                self.show_toast(
+                    "АЧИВКА! " + achievement["name"],
+                    (1, 0.84, 0, 0.95),
+                )
+                self.refresh_all()
+
+    def save_game(self):
+        self.store.put(
+            "game",
+            score=self.score,
+            click_power=self.click_power,
+            cps=self.cps,
+            counts=[upgrade["count"] for upgrade in self.upgrades],
+            stats=self.stats,
+            achievements=list(self.achievements.keys()),
+            current_skin=self.current_skin,
+            completed_bosses=self.completed_bosses,
+        )
+
+    def load_game(self):
+        if not self.store.exists("game"):
+            return
+        data = self.store.get("game")
+        self.score = data.get("score", 0)
+        self.click_power = data.get("click_power", 1)
+        self.cps = data.get("cps", 0)
+        counts = data.get("counts", [])
+        for index, upgrade in enumerate(self.upgrades):
+            if index < len(counts):
+                upgrade["count"] = counts[index]
+        self.stats.update(data.get("stats", {}))
+        for achievement in data.get("achievements", []):
+            self.achievements[achievement] = True
+        self.current_skin = data.get("current_skin", "mini")
+        self.completed_bosses = min(
+            6,
+            max(
+                0,
+                int(data.get("completed_bosses", 0)),
+            ),
+        )
+
+    def auto_save(self, dt):
+        self.save_game()
+
+    def save_to_slot(self, slot_num):
+        key = "slot" + str(slot_num)
+        self.store.put(
+            key,
+            score=self.score,
+            click_power=self.click_power,
+            cps=self.cps,
+            counts=[upgrade["count"] for upgrade in self.upgrades],
+            stats=self.stats,
+            achievements=list(self.achievements.keys()),
+            current_skin=self.current_skin,
+            completed_bosses=self.completed_bosses,
+            date=datetime.datetime.now().strftime("%d.%m.%Y %H:%M"),
+        )
+        self.show_toast(
+            "Сохранено в СЛОТ " + str(slot_num),
+            (0.3, 0.8, 0.3, 0.95),
+        )
+
+    def load_from_slot(self, slot_num):
+        key = "slot" + str(slot_num)
+        if not self.store.exists(key):
+            self.show_toast("СЛОТ пуст")
+            return
+        data = self.store.get(key)
+        self.score = data.get("score", 0)
+        self.click_power = data.get("click_power", 1)
+        self.cps = data.get("cps", 0)
+        counts = data.get("counts", [])
+        for index, upgrade in enumerate(self.upgrades):
+            if index < len(counts):
+                upgrade["count"] = counts[index]
+            else:
+                upgrade["count"] = 0
+        self.stats.update(data.get("stats", {}))
+        self.achievements = {}
+        for achievement in data.get("achievements", []):
+            self.achievements[achievement] = True
+        self.current_skin = data.get("current_skin", "mini")
+        self.completed_bosses = min(
+            6,
+            max(
+                0,
+                int(data.get("completed_bosses", 0)),
+            ),
+        )
+        self.save_game()
+        self.refresh_all()
+        self.show_toast("Сохранение загружено")
+
+    def delete_slot(self, slot_num):
+        key = "slot" + str(slot_num)
+        if self.store.exists(key):
+            self.store.delete(key)
+            self.show_toast("Слот удалён")
+
+    def confirm_reset(self):
+        content = BoxLayout(
+            orientation="vertical",
+            padding=dp(15),
+            spacing=dp(10),
+        )
+        content.add_widget(
+            Label(
+                text="Сбросить весь игровой прогресс?",
+                halign="center",
+            )
+        )
+        buttons = BoxLayout(
+            size_hint_y=None,
+            height=dp(50),
+            spacing=dp(10),
+        )
+        cancel = Button(
+            text="ОТМЕНА",
+            background_normal="",
+            background_color=(0.3, 0.5, 0.8, 1),
+        )
+        confirm = Button(
+            text="СБРОСИТЬ",
+            background_normal="",
+            background_color=(0.7, 0.2, 0.2, 1),
+        )
+        buttons.add_widget(cancel)
+        buttons.add_widget(confirm)
+        content.add_widget(buttons)
+
+        popup = KivyPopup(
+            title="ПОДТВЕРЖДЕНИЕ",
+            content=content,
+            size_hint=(0.9, 0.45),
+            auto_dismiss=False,
+        )
+
+        cancel.bind(on_release=popup.dismiss)
+        confirm.bind(
+            on_release=lambda b: (
+                popup.dismiss(),
+                self.do_actual_reset(),
+            )
+        )
+        popup.open()
+
+    def do_actual_reset(self):
+        self.score = 0
+        self.click_power = 1
+        self.cps = 0
+        self.current_skin = "mini"
+        self.completed_bosses = 0
+        self.achievements = {}
+        self.stats = {
+            "clicks": 0,
+            "upgrades_bought": 0,
+            "golden_clicks": 0,
+            "quests_completed": 0,
+            "won": False,
+        }
+        for upgrade in self.upgrades:
+            upgrade["count"] = 0
+        self.save_game()
+        self.refresh_all()
+        self.show_toast("Прогресс сброшен")
+
+    def on_stop(self):
+        self.save_game()
+        if hasattr(self, "boss_fight_screen"):
+            self.boss_fight_screen.stop()
+
+
+if __name__ == "__main__":
+    CatClickerApp().run()
