@@ -72,11 +72,159 @@ ACHIEVEMENTS = [
 ]
 
 SETTINGS_DEFAULTS = {
+    "language": "ru",
     "music": True,
     "sounds": True,
     "toasts": True,
     "show_cps": True,
 }
+
+
+TRANSLATIONS = {
+    "КОТОСТЬ КЛИКЕР": "KOTOST CLICKER",
+    "Загрузка котиков...": "Loading cats...",
+    "Подготовка мяу...": "Preparing meows...",
+    "Настройка мурчания...": "Tuning purring...",
+    "Загрузка скинов...": "Loading skins...",
+    "Почти готово...": "Almost ready...",
+    "Готово!": "Done!",
+    "Котостей": "Kotost",
+    "Прогресс": "Progress",
+    "за клик": "per click",
+    "сек": "sec",
+    "МАГАЗИН": "SHOP",
+    "ВЫБОР КОТОСТИ": "CHOOSE YOUR CAT",
+    "АЧИВКИ": "ACHIEVEMENTS",
+    "ПОЧТА": "MAIL",
+    "ИСТОРИЯ АЧИВОК": "ACHIEVEMENT HISTORY",
+    "НАСТРОЙКИ": "SETTINGS",
+    "СБРОСИТЬ ПРОГРЕСС": "RESET PROGRESS",
+    "МУЗЫКА": "MUSIC",
+    "ЗВУКИ": "SOUNDS",
+    "ТОСТЫ": "TOASTS",
+    "ПОКАЗ CPS": "SHOW CPS",
+    "ВКЛ": "ON",
+    "ВЫКЛ": "OFF",
+    "ИГРА": "GAME",
+    "СКИНЫ": "SKINS",
+    "ДВОРЕЦ": "PALACE",
+    "Рыбка": "Fish",
+    "Молоко": "Milk",
+    "Мышка": "Mouse",
+    "Клубок": "Yarn Ball",
+    "Кошачий дом": "Cat House",
+    "Корона": "Crown",
+    "Золотая рыбка": "Golden Fish",
+    "Рыбный завод": "Fish Factory",
+    "Кошачий дворец": "Cat Palace",
+    "Мини Котость": "Mini Kotost",
+    "Большая Котость": "Big Kotost",
+    "Серая Котость": "Gray Kotost",
+    "Золотая Котость": "Golden Kotost",
+    "Галактическая Котость": "Galaxy Kotost",
+    "Первый клик": "First Click",
+    "Сделай 1 клик": "Make 1 click",
+    "Мяу-мастер": "Meow Master",
+    "1000 кликов": "1,000 clicks",
+    "Клик-машина": "Click Machine",
+    "10000 кликов": "10,000 clicks",
+    "Сотня": "One Hundred",
+    "100 котостей": "100 Kotost",
+    "Тысячник": "One Thousand",
+    "1000 котостей": "1,000 Kotost",
+    "Миллионер": "Millionaire",
+    "1 000 000 котостей": "1,000,000 Kotost",
+    "Шопоголик": "Shopaholic",
+    "Купить 10 улучшений": "Buy 10 upgrades",
+    "Магазин-маньяк": "Shop Maniac",
+    "Купить 100 улучшений": "Buy 100 upgrades",
+    "Король котов": "King of Cats",
+    "Купить Корону": "Buy the Crown",
+    "Ловец удачи": "Lucky Catcher",
+    "5 золотых котов": "5 golden cats",
+    "Золотой охотник": "Golden Hunter",
+    "25 золотых котов": "25 golden cats",
+    "Дворец построен": "Palace Built",
+    "Купить Кошачий дворец": "Buy the Cat Palace",
+    "Новые Начинания": "New Beginnings",
+    "Получить Мини Котость": "Unlock Mini Kotost",
+    "Теперь Взрослый": "All Grown Up",
+    "Получить Большую Котость": "Unlock Big Kotost",
+    "Теперь Серый": "Going Gray",
+    "Получить Серую Котость": "Unlock Gray Kotost",
+    "В золоте": "Golden",
+    "Получить Золотую Котость": "Unlock Golden Kotost",
+    "Наконец то": "Finally",
+    "Получить Галактическую Котость": "Unlock Galaxy Kotost",
+    "Увидимся Ещё": "See You Again",
+    "Дворец + 8 улучшений x50 + 5 скинов": "Palace + 8 upgrades at x50 + 5 skins",
+    "МАКС": "MAX",
+    "АКТИВЕН": "ACTIVE",
+    "НАЖМИ, ЧТОБЫ ВЫБРАТЬ": "TAP TO SELECT",
+    "Нужно:": "Required:",
+    "ЗАБРАТЬ БОНУС ДНЯ": "CLAIM DAILY BONUS",
+    "ПОЛУЧЕНО СЕГОДНЯ": "CLAIMED TODAY",
+    "БОНУС ДНЯ": "DAILY BONUS",
+    "Серия:": "Streak:",
+    "дней": "days",
+    "Награда:": "Reward:",
+    "Получено!": "Received!",
+    "Пока нет ачивок": "No achievements yet",
+    "67 Котость": "67 Kotost",
+    "Красный зал": "Red Hall",
+    "Разрушитель галактик": "Galaxy Destroyer",
+    "Звёздный зал": "Star Hall",
+    "Радиоактивная Котость": "Radioactive Kotost",
+    "Изумрудный зал": "Emerald Hall",
+    "Хардкор": "Hardcore",
+    "Фиолетовый зал": "Purple Hall",
+    "Древняя Котость": "Ancient Kotost",
+    "Золотой зал": "Golden Hall",
+    "Тронный зал": "Throne Hall",
+    "КОРОЛЕВСКИЙ ДВОРЕЦ": "ROYAL PALACE",
+    "Выбери зал и пройди босса": "Choose a hall and defeat its boss",
+    "Уровни пройдены:": "Levels completed:",
+    "ПРОЙДЕН": "CLEARED",
+    "ДОСТУПЕН": "AVAILABLE",
+    "УРОВЕНЬ": "LEVEL",
+    "ЗАКРЫТО": "LOCKED",
+    "АТАКОВАТЬ": "ATTACK",
+    "ВЫЙТИ": "EXIT",
+    "ЖИЗНИ:": "HP:",
+    "ОСТАНОВИТЬ ВЗРЫВ:": "STOP THE BLAST:",
+    "АТАКОВАТЬ — УРОН x5": "ATTACK — x5 DAMAGE",
+    "Поражение! Попробуй ещё раз": "Defeat! Try again",
+    "ПОБЕДА!": "VICTORY!",
+    "Сначала пройди предыдущий уровень": "Complete the previous level first",
+    "Скин выбран:": "Skin selected:",
+    "ЗОЛОТОЙ КОТ! x10 на 10 сек!": "GOLDEN CAT! x10 for 10 sec!",
+    "БОНУС ДНЯ!": "DAILY BONUS!",
+    "Кликни 50 раз": "Click 50 times",
+    "Кликни 100 раз": "Click 100 times",
+    "Купи 3 улучшения": "Buy 3 upgrades",
+    "Накопи 10 000": "Collect 10,000",
+    "Квест:": "Quest:",
+    "КВЕСТ ВЫПОЛНЕН!": "QUEST COMPLETED!",
+    "АЧИВКА!": "ACHIEVEMENT!",
+    "Сохранено в СЛОТ": "Saved to SLOT",
+    "СЛОТ пуст": "SLOT is empty",
+    "Сохранение загружено": "Save loaded",
+    "Слот удалён": "Slot deleted",
+    "Сбросить весь игровой прогресс?": "Reset all game progress?",
+    "ОТМЕНА": "CANCEL",
+    "СБРОСИТЬ": "RESET",
+    "ПОДТВЕРЖДЕНИЕ": "CONFIRMATION",
+    "Прогресс сброшен": "Progress reset",
+    "СЛОТ": "SLOT",
+}
+    
+def translate_text(text):
+    if not isinstance(text, str):
+        return text
+    result = text
+    for source, target in sorted(TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True):
+        result = result.replace(source, target)
+    return result
 
 
 class Toast(Label):
@@ -2226,6 +2374,15 @@ class SettingsScreen(Screen):
         box.add_widget(self.toggle_toasts)
         box.add_widget(self.toggle_cps)
 
+        self.language_button = Button(
+            text="",
+            size_hint_y=None,
+            height=dp(55),
+            background_normal="",
+        )
+        self.language_button.bind(on_release=lambda b: app_root.toggle_language())
+        box.add_widget(self.language_button)
+
         reset_button = Button(
             text="СБРОСИТЬ ПРОГРЕСС",
             size_hint_y=None,
@@ -2244,6 +2401,11 @@ class SettingsScreen(Screen):
         root = self.app_root
         settings = root.settings
 
+        self.language_button.text = (
+            "ЯЗЫК: " + ("РУССКИЙ" if settings.get("language", "ru") == "ru" else "ENGLISH")
+            if settings.get("language", "ru") == "ru"
+            else "LANGUAGE: ENGLISH"
+        )
         self.toggle_music.text = (
             "МУЗЫКА: " + ("ВКЛ" if settings["music"] else "ВЫКЛ")
         )
@@ -2493,7 +2655,9 @@ class CatClickerApp(App):
         if not self.settings.get("toasts", True):
             return
         self.toast.set_color(color)
-        self.toast.text = text
+        self.toast._locale_source_text = text
+        self.toast.text = translate_text(text) if self.settings.get("language", "ru") == "en" else text
+        self.toast._locale_last_text = self.toast.text
         Animation.cancel_all(self.toast)
         Animation(opacity=1, d=0.3).start(self.toast)
         Clock.schedule_once(
@@ -2511,6 +2675,28 @@ class CatClickerApp(App):
         self.mail_screen.refresh()
         self.settings_screen.refresh()
         self.palace_screen.refresh()
+        self.translate_widgets(self.root_layout)
+
+    def translate_widgets(self, widget):
+        if hasattr(widget, "text"):
+            current = widget.text
+            last = getattr(widget, "_locale_last_text", None)
+            if last is None or current != last:
+                widget._locale_source_text = current
+            source = getattr(widget, "_locale_source_text", current)
+            translated = translate_text(source) if self.settings.get("language", "ru") == "en" else source
+            if current != translated:
+                widget.text = translated
+            widget._locale_last_text = translated
+        for child in getattr(widget, "children", []):
+            self.translate_widgets(child)
+
+    def toggle_language(self):
+        self.settings["language"] = "en" if self.settings.get("language", "ru") == "ru" else "ru"
+        self.settings_store.put("settings", **self.settings)
+        self.refresh_all()
+        self.settings_screen.refresh()
+        self.translate_widgets(self.root_layout)
 
     def price_of(self, upgrade):
         return int(upgrade["base"] * (1.15 ** upgrade["count"]))
